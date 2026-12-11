@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
 import { net } from './corpse.js';
 
+// Ses sistemi (backend/ses: src/audio.js). Dosya henüz bu dalda yoksa oyun sessiz açılır,
+// derleme bozulmaz; geldiği an kendiliğinden devreye girer.
+const audio = Object.values(import.meta.glob('./audio.js', { eager: true }))[0];
+
 // Sahneler src/scenes/ klasöründen kendiliğinden toplanır: Azra'nın MenuScene.js ve
 
 // bu dosyayı değiştirmek gerekmez. Listede ilk sıradaki sahne açılışta başlar.
@@ -8,14 +12,17 @@ import { net } from './corpse.js';
 // Adres sonuna eklenebilenler:
 //   ?harita  -> canlı harita (LiveMap) ile aç
 //   ?oyun    -> menüyü atlayıp doğrudan bölüme gir (geliştirirken pratik)
+//   ?karakter -> doğrudan karakter tasarlama ekranı
 //   ?debug   -> fizik gövdelerini göster
 const params = new URLSearchParams(window.location.search);
 
 const ORDER = params.has('harita')
-    ? ['LiveMapScene', 'MenuScene', 'GameScene', 'GameOverScene']
+    ? ['LiveMapScene', 'MenuScene', 'CharacterScene', 'GameScene', 'GameOverScene']
     : params.has('oyun')
-        ? ['GameScene', 'GameOverScene', 'MenuScene', 'LiveMapScene']
-        : ['MenuScene', 'GameScene', 'GameOverScene', 'LiveMapScene'];
+        ? ['GameScene', 'GameOverScene', 'MenuScene', 'CharacterScene', 'LiveMapScene']
+        : params.has('karakter')
+            ? ['CharacterScene', 'GameScene', 'GameOverScene', 'MenuScene', 'LiveMapScene']
+            : ['MenuScene', 'CharacterScene', 'GameScene', 'GameOverScene', 'LiveMapScene'];
 
 const rank = name => {
     const i = ORDER.indexOf(name);
@@ -51,12 +58,15 @@ const config = {
 net.initNetwork();
 
 // Press Start 2P yüklenmeden yazı çizilirse yedek font kalıcı olur: kısa bir süre bekle.
-const fontReady = document.fonts?.load('16px "Press Start 2P"') ?? Promise.resolve();
+// Google Fonts Türkçe harfleri ayrı bir parçada (latin-ext) yollar; örnek metin onu da yükletir,
+// yoksa İ, Ş, Ğ yedek fontla çizilir.
+const fontReady = document.fonts?.load('16px "Press Start 2P"', 'AÇĞİÖŞÜçğıöşü') ?? Promise.resolve();
 const timeout = new Promise(resolve => setTimeout(resolve, 1500));
 Promise.race([fontReady, timeout])
     .catch(() => {})
     .then(() => {
         const game = new Phaser.Game(config);
+        audio?.initAudio?.(game);   // zıplama / ölüm sesleri, müzik
         // Geliştirirken Console'dan erişmek için: __game.scene.getScene('Game')
         if (import.meta.env.DEV) window.__game = game;
     });
