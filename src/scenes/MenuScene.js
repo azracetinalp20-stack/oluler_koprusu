@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { preloadLangs, detectLang, setLang, getLang, t } from '../i18n.js';
+import { addFog } from '../fx/effects.js';
 
 const FONT = '"Press Start 2P", monospace';
 
@@ -11,6 +12,7 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     create() {
+        this.started = false;
         setLang(this, detectLang());
         // Piksel font yüklenmeden yazı çizilirse düz fonta düşer; önce fontu bekle
         document.fonts.load(`16px "Press Start 2P"`).then(() => this.build());
@@ -20,7 +22,10 @@ export default class MenuScene extends Phaser.Scene {
         const { width, height } = this.scale;
         this.cameras.main.setBackgroundColor('#121216');
 
-        // Başlık: soluk gri, arkasında kırmızımsı bir gölge
+        // Altta süzülen gri sis
+        addFog(this);
+
+        // Başlık: soluk gri, arkasında kırmızımsı parıltı
         this.add.text(width / 2, height * 0.3, t('title'), {
             fontFamily: FONT, fontSize: '32px', color: '#d8d8d8',
             shadow: { offsetX: 0, offsetY: 0, color: '#8b0000', blur: 16, fill: true }
