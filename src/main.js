@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { net } from './corpse.js';
 
 // Sahneler src/scenes/ klasöründen kendiliğinden toplanır: Azra'nın MenuScene.js ve
-// GameOverScene.js'i, backend'in LiveMapScene.js'i klasöre geldiği an oyuna girer,
+
 // bu dosyayı değiştirmek gerekmez. Listede ilk sıradaki sahne açılışta başlar.
 //
 // Adres sonuna eklenebilenler:
@@ -28,6 +28,9 @@ const scenes = Object.entries(import.meta.glob('./scenes/*Scene.js', { eager: tr
     .sort((a, b) => rank(a.name) - rank(b.name))
     .map(entry => entry.scene);
 
+
+import CRTScene from './fx/CRTScene.js';
+
 const config = {
     type: Phaser.AUTO,
     parent: 'game',
@@ -42,7 +45,7 @@ const config = {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, debug: params.has('debug') } },
     input: { activePointers: 3 },
     dom: { createContainer: true },
-    scene: scenes
+    scene: [...scenes, CRTScene]
 };
 
 net.initNetwork();
