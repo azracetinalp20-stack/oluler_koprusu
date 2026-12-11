@@ -28,58 +28,25 @@ export const SWIM = {
     drownMs: 1600           // suda bu kadar kalınca boğulur
 };
 
-export const PLAYER_FILE = ['player', 'assets/sprites/player.png'];
+// Doku ve animasyonlar character.js'te karakterin görünümünden üretilir
+// (buildCharacter): 48x48 kare, karakter ~40 px boyunda.
+// Çarpışma kutusu kafanın tepesini biraz affeder: 18x34, ayak tabanı karenin altında.
+const BODY = { width: 18, height: 34, offsetX: 15, offsetY: 13 };
+/** Sprite merkezinden ayak tabanına uzaklık: spawn noktası ayak hizasıdır. */
+const FOOT = BODY.offsetY + BODY.height - 24;
 
-/** sprites/player.png gelene kadar 4 karelik geçici neon karakter çizer. */
-export function ensurePlayerTexture(scene) {
-    if (scene.textures.exists('player')) return;
-    const frames = 4;
-    const tex = scene.textures.createCanvas('player', 32 * frames, 32);
-    const ctx = tex.context;
-    // 16x16 mantıksal piksel, 2x büyütülmüş
-    const px = (f, x, y, w, h, color) => {
-        ctx.fillStyle = color;
-        ctx.fillRect(f * 32 + x * 2, y * 2, w * 2, h * 2);
-    };
-    const legs = [
-        [[5, 12, 2, 4], [9, 12, 2, 4]],
-        [[4, 12, 2, 3], [10, 12, 2, 4]],
-        [[5, 12, 2, 4], [9, 12, 2, 4]],
-        [[6, 12, 2, 4], [8, 12, 2, 3]]
-    ];
-    for (let f = 0; f < frames; f++) {
-        const bob = f % 2;
-        px(f, 5, 2 + bob, 6, 6, '#00f0ff');
-        px(f, 5, 2 + bob, 6, 1, '#b8fbff');
-        px(f, 7, 4 + bob, 4, 2, '#0d0221');
-        px(f, 9, 4 + bob, 1, 1, '#ff9cf0');
-        px(f, 5, 8, 6, 4, '#ff2bd6');
-        px(f, 5, 8, 6, 1, '#ff9cf0');
-        px(f, f % 2 ? 4 : 11, 9, 1, 2, '#ff2bd6');
-        legs[f].forEach(([x, y, w, h]) => px(f, x, y, w, h, '#00f0ff'));
-        tex.add(f, 0, f * 32, 0, 32, 32);
-    }
-    tex.refresh();
-}
-
-export function ensurePlayerAnims(scene) {
-    if (scene.anims.exists('player-walk')) return;
-    const names = scene.textures.get('player').getFrameNames()
-        .map(Number)
-        .filter(Number.isFinite)
-        .sort((a, b) => a - b);
-    const frames = (names.length ? names : [0]).map(frame => ({ key: 'player', frame }));
-    scene.anims.create({ key: 'player-walk', frames, frameRate: 10, repeat: -1 });
-}
+// Hangi ölümde hangi animasyon ve renk (lavda kor, suda soğuk mavi).
+const DEATH_ANIM = { spike: 'die', lava: 'dissolve', water: 'dissolve', fall: 'dissolve' };
+const DEATH_TINT = { lava: 0xffa060, water: 0x9fd8ff };
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y) {
-        super(scene, x, y - 16, 'player', 0);
+        super(scene, x, y - FOOT, 'player', 0);
         scene.add.existing(this);
         scene.physics.add.existing(this);
 
         this.setDepth(10);
-        this.body.setSize(18, 28).setOffset(7, 4);
+        this.body.setSize(BODY.width, BODY.height).setOffset(BODY.offsetX, BODY.offsetY);
         this.setCollideWorldBounds(true);
 
         this.onJump = null;     // GameScene bağlar: player-jump olayı
@@ -97,6 +64,9 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         this.lastPaddleAt = -Infinity;
         this.canCutJump = false;
         this.iceUntil = 0;
+        this.wasOnGround = true;
+        this.airVelocityY = 0;
+        this.landUntil = 0;
         this.body.setGravityY(0);
         this.body.setAllowGravity(true);
     }
@@ -111,25 +81,39 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     respawn(x, y) {
         this.reset();
+        this.off(Phaser.Animations.Events.ANIMATION_COMPLETE, this.hideAfterDeath, this);
         this.body.enable = true;
-        this.body.reset(x, y - 16);
-        this.setVisible(true).setFlipX(false);
-        this.anims.stop();
-        this.setFrame(0);
+        this.body.reset(x, y - FOOT);
+        this.setVisible(true).setFlipX(false).clearTint();
+        this.play('player-idle');
     }
 
-    die() {
+    /** Ölüm animasyonu oynar, bitince karakter kaybolur (cesedi yerinde kalır). */
+    die(type) {
         this.dead = true;
         this.body.setVelocity(0, 0);
         this.body.enable = false;
-        this.setVisible(false);
+
+        const anim = `player-${DEATH_ANIM[type] ?? 'dissolve'}`;
+        if (!this.scene.anims.exists(anim)) {
+            this.setVisible(false);
+            return;
+        }
+        if (DEATH_TINT[type]) this.setTint(DEATH_TINT[type]);
+        this.play(anim);
+        this.off(Phaser.Animations.Events.ANIMATION_COMPLETE, this.hideAfterDeath, this);
+        this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, this.hideAfterDeath, this);
+    }
+
+    hideAfterDeath() {
+        if (this.dead) this.setVisible(false);
     }
 
     freeze() {
         this.frozen = true;
         this.body.setVelocity(0, 0);
         this.body.setAllowGravity(false);
-        this.anims.stop();
+        this.play('player-idle');
     }
 
     unfreeze() {
@@ -168,7 +152,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         else this.run(time, dt, dir, input, onGround);
 
         if (dir !== 0) this.setFlipX(dir < 0);
-        this.animate(onGround);
+        this.animate(time, onGround, env.inWater);
     }
 
     run(time, dt, dir, input, onGround) {
@@ -242,14 +226,24 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         if (body.velocity.y > MOVE.maxFall) body.setVelocityY(MOVE.maxFall);
     }
 
-    animate(onGround) {
-        if (onGround && Math.abs(this.body.velocity.x) > 20) {
-            this.anims.play('player-walk', true);
-        } else {
-            this.anims.stop();
-            const frameCount = this.texture.frameTotal - 1;
-            this.setFrame(onGround || frameCount < 2 ? 0 : 1);
-        }
+    animate(time, onGround, inWater) {
+        const vx = Math.abs(this.body.velocity.x);
+        const vy = this.body.velocity.y;
+
+        // Hızlı düşüşten yere inince kısa bir çökme.
+        if (onGround && !this.wasOnGround && this.airVelocityY > 250) this.landUntil = time + 120;
+        this.wasOnGround = onGround;
+        if (!onGround) this.airVelocityY = vy;
+
+        let name;
+        if (inWater || (this.wet && !onGround)) name = 'swim';
+        else if (!onGround) name = vy < -140 ? 'jump' : vy < 140 ? 'apex' : 'fall';
+        else if (time < this.landUntil) name = 'land';
+        else if (vx > 130) name = 'run';
+        else if (vx > 20) name = 'walk';
+        else name = 'idle';
+
+        this.anims.play(`player-${name}`, true);
     }
 }
 
