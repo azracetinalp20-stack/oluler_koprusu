@@ -42,13 +42,17 @@ export default class GameOverScene extends Phaser.Scene {
         const { width, height } = this.scale;
         const cam = this.cameras.main;
 
-        // 1) Ekranı karart, kırmızı flaş, sarsıntı ve duman
+        // 1) Ekranı karart, kırmızı flaş ve sarsıntı
         const shade = this.add.rectangle(0, 0, width, height, 0x000000).setOrigin(0).setAlpha(0);
         this.tweens.add({ targets: shade, alpha: 0.75, duration: 400 });
         cam.flash(300, 139, 0, 0);
         cam.shake(400, 0.02);
         this.playSfx('sfx-death');
-        deathSmoke(this, this.deathData.x ?? width / 2, this.deathData.y ?? height / 2);
+
+        // Duman: oyun sahnesi varsa orada cesedin üstünde çıkar; yoksa (test) burada
+        if (!this.scene.get('Game')) {
+            deathSmoke(this, width / 2, height / 2, this.deathData.type ?? 'lava');
+        }
 
         // 2) GAME OVER yukarıdan zıplayarak düşer
         const over = this.add.text(width / 2, -60, 'GAME OVER', {
