@@ -3,7 +3,7 @@
 import Phaser from "phaser";
 import { initNetwork, onDeath, onProgress, onStats } from "../network.js";
 
-// TODO: Bölümün gerçek ölçülerini oyun mekaniği kişisinden öğren ve güncelle.
+// TODO: Bölümün gerçek ölçülerini level1.json'dan hesapla (kare sayısı x kare boyutu).
 const LEVEL_LENGTH = 6400; // bölümün piksel olarak uzunluğu (x)
 const LEVEL_HEIGHT = 720; // bölümün piksel olarak yüksekliği (y)
 
@@ -60,11 +60,11 @@ export default class LiveMapScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // İlerleme çubuğu
+    // İlerleme çubuğu (yazı çubuğun ÜSTÜNDE, çakışma yok)
     this.barBg = this.add.graphics();
     this.barFill = this.add.graphics();
     this.progressText = this.add
-      .text(width / 2, 78, "", {
+      .text(width / 2, 60, "", {
         fontFamily: FONT,
         fontSize: "16px",
         color: "#7df9ff",
@@ -73,7 +73,7 @@ export default class LiveMapScene extends Phaser.Scene {
 
     // Sayaçlar
     this.statsText = this.add
-      .text(width / 2, 112, "", {
+      .text(width / 2, 118, "", {
         fontFamily: FONT,
         fontSize: "12px",
         color: "#ffe66d",
