@@ -6,10 +6,10 @@ export default class CRTScene extends Phaser.Scene {
     create() {
         const { width, height } = this.scale;
 
-        // Tarama çizgileri: 2 piksel koyu, 2 piksel boş
+        // Tarama çizgileri: 2 piksel koyu, 2 piksel boş (hafif)
         if (!this.textures.exists('scanline')) {
             const g = this.make.graphics({ x: 0, y: 0, add: false });
-            g.fillStyle(0x000000, 0.22);
+            g.fillStyle(0x000000, 0.08);
             g.fillRect(0, 0, 4, 2);
             g.generateTexture('scanline', 4, 4);
             g.destroy();

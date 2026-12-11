@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { preloadLangs, detectLang, setLang, getLang, t } from '../i18n.js';
-import { addFog } from '../fx/effects.js';
+import { addAtmosphere } from '../fx/effects.js';
 
 const FONT = '"Press Start 2P", monospace';
 
@@ -20,20 +20,19 @@ export default class MenuScene extends Phaser.Scene {
 
     build() {
         const { width, height } = this.scale;
-        this.cameras.main.setBackgroundColor('#121216');
 
-        // Altta süzülen gri sis
-        addFog(this);
+        // Arka plan: sıcak pus, kule siluetleri, ışık huzmeleri, toz, sis
+        addAtmosphere(this);
 
-        // Başlık: soluk gri, arkasında kırmızımsı parıltı
+        // Başlık: soluk krem, arkasında sıcak turuncu parıltı
         this.add.text(width / 2, height * 0.3, t('title'), {
-            fontFamily: FONT, fontSize: '32px', color: '#d8d8d8',
-            shadow: { offsetX: 0, offsetY: 0, color: '#8b0000', blur: 16, fill: true }
+            fontFamily: FONT, fontSize: '32px', color: '#e8dcc8',
+            shadow: { offsetX: 0, offsetY: 0, color: '#c0601a', blur: 18, fill: true }
         }).setOrigin(0.5);
 
         // Alt yazı
         this.add.text(width / 2, height * 0.42, t('tagline'), {
-            fontFamily: FONT, fontSize: '12px', color: '#6b6e75'
+            fontFamily: FONT, fontSize: '12px', color: '#a08c74'
         }).setOrigin(0.5);
 
         // INSERT COIN: atari geleneği, her dilde İngilizce
@@ -46,8 +45,8 @@ export default class MenuScene extends Phaser.Scene {
 
         // Sağ üstte dil butonu
         const langBtn = this.add.text(width - 24, 24, getLang().toUpperCase(), {
-            fontFamily: FONT, fontSize: '12px', color: '#9a9a9a',
-            backgroundColor: '#1f1f26', padding: { x: 8, y: 6 }
+            fontFamily: FONT, fontSize: '12px', color: '#c8b8a0',
+            backgroundColor: '#2a1c12', padding: { x: 8, y: 6 }
         }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
 
         langBtn.on('pointerdown', () => {
@@ -59,7 +58,7 @@ export default class MenuScene extends Phaser.Scene {
         const start = () => {
             if (this.started) return;
             this.started = true;
-            this.cameras.main.flash(250, 255, 255, 255);
+            this.cameras.main.flash(250, 255, 230, 200);
             this.time.delayedCall(300, () => this.scene.start('Nickname'));
         };
         this.input.on('pointerdown', (pointer, over) => {
