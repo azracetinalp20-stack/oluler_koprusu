@@ -1,14 +1,6 @@
 import Phaser from 'phaser';
-
-class TestScene extends Phaser.Scene {
-    constructor() { super('Test'); }
-    create() {
-        const { width, height } = this.scale;
-        this.add.text(width / 2, height / 2, 'OLULER KOPRUSU', {
-            fontFamily: '"Press Start 2P"', fontSize: '24px', color: '#e0e0e0'
-        }).setOrigin(0.5);
-    }
-}
+import MenuScene from './scenes/MenuScene.js';
+import NicknameScene from './scenes/NicknameScene.js';
 
 const config = {
     type: Phaser.AUTO,
@@ -23,7 +15,7 @@ const config = {
     },
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, debug: false } },
     dom: { createContainer: true },
-    scene: [TestScene]
+    scene: [MenuScene, NicknameScene]
 };
 
 new Phaser.Game(config);
