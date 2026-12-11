@@ -57,7 +57,7 @@ export default class NicknameScene extends Phaser.Scene {
             if (this.scene.get('Game')) {
                 this.scene.start('Game');
             } else {
-                warn.setColor('#9a9a9a').setText(`HOS GELDIN ${nick} (GAME SAHNESI HENUZ YOK)`);
+                this.scene.start('GameOver', { x: 480, y: 300, type: 'lava' });   // TEST: oyun sahnesi gelince silinecek
             }
         };
 
