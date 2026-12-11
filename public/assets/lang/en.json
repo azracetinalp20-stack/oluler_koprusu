@@ -1,0 +1,10 @@
+{
+    "title": "BRIDGE OF THE DEAD",
+    "tagline": "No one crosses alone.",
+    "nickPlaceholder": "NICKNAME",
+    "nickStart": "PLAY",
+    "nickTooShort": "AT LEAST 2 CHARACTERS",
+    "notLost": "But you didn't lose.",
+    "bridge": "Your body is now a bridge for {n} people.",
+    "tapContinue": "TAP TO CONTINUE"
+}
