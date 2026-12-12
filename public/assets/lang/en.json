@@ -9,5 +9,12 @@
     "tapContinue": "TAP TO CONTINUE",
     "hudProgress": "HUMANITY: {n}%",
     "hudDeaths": "DEATHS: {n}",
-    "hudOnline": "ONLINE: {n}"
+    "hudOnline": "ONLINE: {n}",
+    "levelsTitle": "SELECT LEVEL",
+    "levelN": "LEVEL {n}",
+    "newLevel": "NEW",
+    "clearDeaths": "YOU DIED {n} TIMES",
+    "unlocked": "NEW LEVEL UNLOCKED: {n}",
+    "nextLevel": "NEXT",
+    "levelsBtn": "LEVELS"
 }

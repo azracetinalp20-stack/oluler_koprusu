@@ -9,5 +9,12 @@
     "tapContinue": "DEVAM ETMEK İÇİN DOKUN",
     "hudProgress": "İNSANLIK: %{n}",
     "hudDeaths": "ÖLÜM: {n}",
-    "hudOnline": "ÇEVRİMİÇİ: {n}"
+    "hudOnline": "ÇEVRİMİÇİ: {n}",
+    "levelsTitle": "BÖLÜM SEÇ",
+    "levelN": "BÖLÜM {n}",
+    "newLevel": "YENİ",
+    "clearDeaths": "{n} KEZ ÖLDÜN",
+    "unlocked": "YENİ BÖLÜM AÇILDI: {n}",
+    "nextLevel": "SONRAKİ",
+    "levelsBtn": "BÖLÜMLER"
 }

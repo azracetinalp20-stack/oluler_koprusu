@@ -237,6 +237,7 @@ export default class CharacterScene extends Phaser.Scene {
         this.registry.set('look', look);
         saveLook(look);
         this.cameras.main.flash(250, 255, 230, 200);
-        this.time.delayedCall(300, () => this.scene.start('Game'));
+        // Bölüm seçim ekranı varsa önce oraya git (arayüz: LevelSelectScene.js)
+        this.time.delayedCall(300, () => this.scene.start(this.scene.get('LevelSelect') ? 'LevelSelect' : 'Game'));
     }
 }
