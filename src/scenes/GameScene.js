@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import Player, { PLAYER_FILE, ensurePlayerTexture, ensurePlayerAnims } from '../player.js';
+import Player from '../player.js';
+import { buildCharacter, loadLook, normalizeLook } from '../character.js';
 import Controls from '../controls.js';
 import {
     TILE, CORPSE_FILES, CorpseManager, ensureCorpseTextures,
@@ -38,9 +39,6 @@ export default class GameScene extends Phaser.Scene {
             console.info(`[Game] "${file.key}" yüklenemedi (${file.url}); yerine geçici görsel çiziliyor.`);
         });
 
-        if (!this.textures.exists('player')) {
-            this.load.spritesheet(PLAYER_FILE[0], PLAYER_FILE[1], { frameWidth: 32, frameHeight: 32 });
-        }
         for (const [key, url] of CORPSE_FILES) {
             if (!this.textures.exists(key)) this.load.image(key, url);
         }
@@ -58,8 +56,10 @@ export default class GameScene extends Phaser.Scene {
             return;
         }
 
-        ensurePlayerTexture(this);
-        ensurePlayerAnims(this);
+        // Karakter tasarlama ekranında seçilen görünüm (?oyun ile gelindiyse kayıtlı olan).
+        const look = normalizeLook(this.registry.get('look') ?? loadLook());
+        this.registry.set('look', look);
+        buildCharacter(this, look);
         ensureCorpseTextures(this);
         this.ensureTilesTexture();
 
@@ -313,10 +313,12 @@ export default class GameScene extends Phaser.Scene {
             y: row * TILE + TILE / 2,
             type,
             emoji: this.registry.get('emoji'),
-            name: this.registry.get('playerName')
+            // Takma ad uzun olabilir; cesette herkes gibi ilk 3 harf görünsün
+            // (network.js de 3 harfe kesip kaydediyor).
+            name: [...String(this.registry.get('playerName') ?? '???')].slice(0, 3).join('').toUpperCase()
         };
 
-        player.die();
+        player.die(type);
         this.controls.setEnabled(false);
         this.sessionDeaths++;
         this.trackProgress(this.time.now, true);
