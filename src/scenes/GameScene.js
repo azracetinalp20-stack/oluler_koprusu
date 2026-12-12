@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import Player from '../player.js';
 import { buildCharacter, loadLook, normalizeLook } from '../character.js';
 import Controls from '../controls.js';
+import { addAtmosphere, installDeathEffects } from '../fx/effects.js';
 import {
     TILE, CORPSE_FILES, CorpseManager, ensureCorpseTextures,
     net, subscribeDeaths, clearLocalDeaths
@@ -64,6 +65,7 @@ export default class GameScene extends Phaser.Scene {
         this.ensureTilesTexture();
 
         this.buildLevel();
+        installDeathEffects(this);   // arayüz: her ölümde duman ve kıvılcım
 
         this.corpses = new CorpseManager(this, this.map);
         this.player = new Player(this, this.spawnPoint.x, this.spawnPoint.y);
@@ -134,7 +136,8 @@ export default class GameScene extends Phaser.Scene {
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
         this.physics.world.setBoundsCollision(true, true, true, false);
 
-        this.drawBackground(map.widthInPixels);
+        // Arka plan bölümün temasından (arayüz: fx/effects.js). Eski mor arka plan: this.drawBackground(map.widthInPixels);
+        addAtmosphere(this, 'game', this.registry.get('level') ?? 1);
         this.drawGoal();
     }
 

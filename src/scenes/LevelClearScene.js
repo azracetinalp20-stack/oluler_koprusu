@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { markCleared } from '../progress.js';
 import { playSfx } from '../audio.js';
+import { prepareLevel } from '../levels/levelgen.js';
 
 const FONT = '"Press Start 2P", monospace';
 
@@ -88,7 +89,11 @@ export default class LevelClearScene extends Phaser.Scene {
         const n = this.level + 1;
         this.registry.set('level', n);
         this.scene.stop('Game');
-        this.scene.start('Game', { level: `level${n}`, levelNumber: n });
+        // Oyun sahnesi tamamen kapansın, sonra yeni bölümü hazırla
+        this.time.delayedCall(60, () => {
+            const key = prepareLevel(this, n);   // haritayı üret, zemini temaya göre boya
+            this.scene.start('Game', { level: key, levelNumber: n });
+        });
     }
 
     goLevels() {

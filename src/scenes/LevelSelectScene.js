@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { addAtmosphere } from '../fx/effects.js';
 import { getUnlocked, getPersonalCleared, watchGlobalCleared } from '../progress.js';
 import { playSfx } from '../audio.js';
+import { prepareLevel } from '../levels/levelgen.js';
 
 const FONT = '"Press Start 2P", monospace';
 const COLS = 5, ROWS = 2, PER_PAGE = COLS * ROWS;
@@ -146,8 +147,9 @@ export default class LevelSelectScene extends Phaser.Scene {
         playSfx('coin');
         this.cameras.main.flash(250, 255, 220, 180);
         // level: arkadaşının şu anki koduyla uyumlu; levelNumber: bölüm üreticisi için
-        this.time.delayedCall(300, () =>
-            this.scene.start('Game', { level: `level${n}`, levelNumber: n })
-        );
+        this.time.delayedCall(300, () => {
+            const key = prepareLevel(this, n);   // haritayı üret, zemini temaya göre boya
+            this.scene.start('Game', { level: key, levelNumber: n });
+        });
     }
 }
