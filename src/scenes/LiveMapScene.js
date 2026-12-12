@@ -3,9 +3,10 @@
 import Phaser from "phaser";
 import { initNetwork, onDeath, onProgress, onStats } from "../network.js";
 
-// TODO: Bölümün gerçek ölçülerini level1.json'dan hesapla (kare sayısı x kare boyutu).
-const LEVEL_LENGTH = 6400; // bölümün piksel olarak uzunluğu (x)
-const LEVEL_HEIGHT = 720; // bölümün piksel olarak yüksekliği (y)
+// level1.json: 176 x 17 kare, kare boyutu 32 px
+const LEVEL_LENGTH = 5632; // 176 * 32 — bölümün piksel olarak uzunluğu (x)
+const LEVEL_HEIGHT = 544; // 17 * 32 — bölümün piksel olarak yüksekliği (y)
+const GOAL_X = 5376; // bitiş bölgesinin x konumu: ilerleme %100 burada olur
 
 const FONT = '"Press Start 2P", monospace';
 const COLORS = {
@@ -151,7 +152,7 @@ export default class LiveMapScene extends Phaser.Scene {
     const bx = 80;
     const by = 96;
     const bh = 14;
-    const ratio = Phaser.Math.Clamp(maxX / LEVEL_LENGTH, 0, 1);
+    const ratio = Phaser.Math.Clamp(maxX / GOAL_X, 0, 1);
 
     this.barBg.clear();
     this.barBg.lineStyle(2, 0x7df9ff, 1);
@@ -163,7 +164,7 @@ export default class LiveMapScene extends Phaser.Scene {
   }
 
   updateProgressText(maxX) {
-    const pct = Math.floor(Phaser.Math.Clamp(maxX / LEVEL_LENGTH, 0, 1) * 100);
+    const pct = Math.floor(Phaser.Math.Clamp(maxX / GOAL_X, 0, 1) * 100);
     this.progressText.setText(`İNSANLIK BU BÖLÜMÜN %${pct}'İNİ GEÇTİ`);
   }
 
