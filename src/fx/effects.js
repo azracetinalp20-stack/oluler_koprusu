@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PX, makeGameBackground, makeMenuBackground } from './backgrounds.js';
+import { getTheme } from '../levels/themes.js';
 
 const LINEAR = Phaser.Textures.FilterMode.LINEAR;
 
@@ -105,7 +106,9 @@ export function installDeathEffects(scene) {
 
 // ---------- ATMOSFER ----------
 // mode: 'game' (oyun ekranı, parallax) | 'menu' (giriş ekranı)
-export function addAtmosphere(scene, mode = 'game') {
+// level: bölüm numarası; arka plan, kor ve sis renkleri o bölümün temasından gelir
+export function addAtmosphere(scene, mode = 'game', level = 1) {
+    const theme = getTheme(level);
     ensureSmokeTexture(scene);
     ensureDotTexture(scene);
     const { width, height } = scene.scale;
@@ -116,16 +119,16 @@ export function addAtmosphere(scene, mode = 'game') {
         scene.add.image(0, 0, 'bg-menu').setOrigin(0).setScale(PX)
             .setScrollFactor(0).setDepth(-100);
     } else {
-        makeGameBackground(scene);
-        scene.add.image(0, 0, 'bg-game-sky').setOrigin(0).setScale(PX)
+        const keys = makeGameBackground(scene, theme);
+        scene.add.image(0, 0, keys.sky).setOrigin(0).setScale(PX)
             .setScrollFactor(0).setDepth(-100);
 
         const lw = width / PX, lh = height / PX;   // mantıksal (küçük) boyut
-        const far = scene.add.tileSprite(0, 0, lw, lh, 'bg-game-far')
+        const far = scene.add.tileSprite(0, 0, lw, lh, keys.far)
             .setOrigin(0).setScale(PX).setScrollFactor(0).setDepth(-90);
-        const near = scene.add.tileSprite(0, 0, lw, lh, 'bg-game-near')
+        const near = scene.add.tileSprite(0, 0, lw, lh, keys.near)
             .setOrigin(0).setScale(PX).setScrollFactor(0).setDepth(-80);
-        const ceil = scene.add.tileSprite(0, 0, lw, 40, 'bg-game-ceiling')
+        const ceil = scene.add.tileSprite(0, 0, lw, 40, keys.ceiling)
             .setOrigin(0).setScale(PX).setScrollFactor(0).setDepth(-70);
 
         // Parallax: uzak katman yavaş, yakın katman ve tavan daha hızlı kayar
@@ -146,7 +149,7 @@ export function addAtmosphere(scene, mode = 'game') {
         speedY: { min: -18, max: -4 },
         scale: { min: 0.03, max: 0.08 },
         alpha: { start: 0, end: 0.9, ease: 'Sine.easeInOut', yoyo: true },
-        tint: [0xffcf8a, 0xffb366, 0xff8a3d],
+        tint: mode === 'menu' ? [0xffcf8a, 0xffb366, 0xff8a3d] : theme.embers,
         blendMode: 'ADD',
         lifespan: { min: 4000, max: 8000 },
         frequency: 110
@@ -160,7 +163,7 @@ export function addAtmosphere(scene, mode = 'game') {
         speedX: { min: 6, max: 16 },
         scale: { start: 2.5, end: 4.5 },
         alpha: { start: 0, end: 0.12, yoyo: true },
-        tint: [0xc77a4a, 0x9a5a3a],
+        tint: mode === 'menu' ? [0xc77a4a, 0x9a5a3a] : theme.fog,
         rotate: { min: 0, max: 360 },
         lifespan: 9000,
         frequency: 400

@@ -2,6 +2,41 @@
   "rules": {
     ".read": false,
     ".write": false,
+<<<<<<< HEAD
+    "deaths": {
+      ".read": true,
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['x','y','type','emoji','name','t'])",
+        "x": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
+        "y": {
+          ".validate": "newData.isNumber() && newData.val() >= -2000 && newData.val() <= 20000"
+        },
+        "type": {
+          ".validate": "newData.isString() && (newData.val() === 'lava' || newData.val() === 'spike' || newData.val() === 'water' || newData.val() === 'fall')"
+        },
+        "emoji": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length === 3"
+        },
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "progress": {
+      ".read": true,
+      "maxX": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000 && (!data.exists() || newData.val() >= data.val())"
+=======
 
     "levels": {
       "$level": {
@@ -36,13 +71,21 @@
         },
 
         "$other": { ".validate": false }
+>>>>>>> d7aa2402058b942b30e384701ba054bf6d6703aa
       }
     },
-
     "stats": {
       ".read": true,
       "totalDeaths": {
         ".write": true,
+<<<<<<< HEAD
+        ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 1 : newData.val() === data.val() + 1)"
+      },
+      "maxCleared": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000 && (!data.exists() || newData.val() >= data.val())"
+      }
+=======
         ".validate": "newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1))"
       },
       "highestLevel": {
@@ -50,13 +93,57 @@
         ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 9999 && (!data.exists() || newData.val() >= data.val())"
       },
       "$other": { ".validate": false }
+>>>>>>> d7aa2402058b942b30e384701ba054bf6d6703aa
     },
-
     "online": {
       ".read": true,
       "$id": {
         ".write": true,
         ".validate": "newData.val() == true"
+      }
+    },
+    "levels": {
+      ".read": true,
+      "$level": {
+        "deaths": {
+          "$id": {
+            ".write": "!data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['x','y','type','emoji','name','t'])",
+            "x": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+            },
+            "y": {
+              ".validate": "newData.isNumber() && newData.val() >= -2000 && newData.val() <= 20000"
+            },
+            "type": {
+              ".validate": "newData.isString() && (newData.val() === 'lava' || newData.val() === 'spike' || newData.val() === 'water' || newData.val() === 'fall')"
+            },
+            "emoji": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length === 3"
+            },
+            "t": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "progress": {
+          "maxX": {
+            ".write": true,
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000 && (!data.exists() || newData.val() >= data.val())"
+          }
+        },
+        "stats": {
+          "totalDeaths": {
+            ".write": true,
+            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 1 : newData.val() === data.val() + 1)"
+          }
+        }
       }
     }
   }

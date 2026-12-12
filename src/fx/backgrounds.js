@@ -91,57 +91,74 @@ function pixelCircle(ctx, cx, cy, r, color) {
     }
 }
 
-// ---------- OYUN EKRANI: gün batımı + mor kayalar + sarkıtlı tavan ----------
-export function makeGameBackground(scene) {
-    // Gökyüzü (sabit)
-    const sky = newCanvas(scene, 'bg-game-sky', W, H);
-    if (sky) {
-        const { ctx, tex } = sky;
-        bandedSky(ctx, W, 0, H, ['#5c1a10', '#7f2412', '#a8341a', '#c94c1e',
-            '#e2692a', '#f08a35', '#f7a947', '#fcc766']);
-        for (let i = 0; i < 14; i++) {
-            cloud(ctx, rand(-20, W), irand(14, H - 30), irand(20, 70), '#ffbe62', '#c2471e');
-        }
-        pixelCircle(ctx, Math.round(W * 0.62), Math.round(H * 0.7), 14, '#ffd98a');
-        pixelCircle(ctx, Math.round(W * 0.62), Math.round(H * 0.7), 10, '#fff0c4');
-        tex.refresh();
-    }
+// ---------- OYUN EKRANI: temaya göre gökyüzü + iki kat kaya + sarkıtlı tavan ----------
+// theme: src/levels/themes.js'teki temalardan biri. Dokular temaya özel isimle saklanır.
+export function makeGameBackground(scene, theme) {
+  const id = theme.id;
 
-    // Uzak kayalar: açık lavanta, sık ve kısa
-    const far = newCanvas(scene, 'bg-game-far', W * 2, H);
-    if (far) {
-        const { ctx, tex } = far;
-        let x = 0;
-        while (x < W * 2) {
-            spire(ctx, W * 2, x, Math.round(H * 0.8), irand(25, 60), irand(8, 18),
-                '#8a7bb8', '#b7a9df', '#6a5c99');
-            x += irand(6, 16);
-        }
-        rockBand(ctx, W * 2, Math.round(H * 0.8), H, '#6a5c99');
-        tex.refresh();
+  // Gökyüzü (sabit)
+  const sky = newCanvas(scene, `bg-game-sky-${id}`, W, H);
+  if (sky) {
+    const { ctx, tex } = sky;
+    bandedSky(ctx, W, 0, H, theme.sky);
+    for (let i = 0; i < 14; i++) {
+      cloud(ctx, rand(-20, W), irand(14, H - 30), irand(20, 70), theme.clouds.light, theme.clouds.dark);
     }
+    const sx = Math.round(W * 0.62), sy = Math.round(H * (theme.sun.moon ? 0.28 : 0.7));
+    pixelCircle(ctx, sx, sy, theme.sun.moon ? 11 : 14, theme.sun.color);
+    pixelCircle(ctx, sx, sy, theme.sun.moon ? 8 : 10, theme.sun.core);
+    if (theme.sun.moon) {
+      // Ay: üstünde birkaç krater
+      ctx.fillStyle = theme.sun.color;
+      ctx.fillRect(sx - 3, sy - 2, 2, 2);
+      ctx.fillRect(sx + 2, sy + 2, 3, 2);
+      // Yıldızlar
+      ctx.fillStyle = theme.sun.core;
+      for (let i = 0; i < 40; i++) ctx.fillRect(irand(0, W), irand(0, Math.round(H * 0.6)), 1, 1);
+    }
+    tex.refresh();
+  }
 
-    // Yakın kayalar: koyu mor, seyrek ve uzun
-    const near = newCanvas(scene, 'bg-game-near', W * 2, H);
-    if (near) {
-        const { ctx, tex } = near;
-        let x = 0;
-        while (x < W * 2) {
-            spire(ctx, W * 2, x, Math.round(H * 0.9), irand(45, 95), irand(14, 26),
-                '#4a3f78', '#7d6fb0', '#2e2652');
-            x += irand(30, 70);
-        }
-        rockBand(ctx, W * 2, Math.round(H * 0.88), H, '#231c38');
-        tex.refresh();
+  // Uzak kayalar: açık tonda, sık ve kısa
+  const far = newCanvas(scene, `bg-game-far-${id}`, W * 2, H);
+  if (far) {
+    const { ctx, tex } = far;
+    let x = 0;
+    while (x < W * 2) {
+      spire(ctx, W * 2, x, Math.round(H * 0.8), irand(25, 60), irand(8, 18),
+            theme.far.body, theme.far.light, theme.far.shade);
+      x += irand(6, 16);
     }
+    rockBand(ctx, W * 2, Math.round(H * 0.8), H, theme.far.shade);
+    tex.refresh();
+  }
 
-    // Sarkıtlı tavan
-    const ceil = newCanvas(scene, 'bg-game-ceiling', W * 2, 40);
-    if (ceil) {
-        const { ctx, tex } = ceil;
-        ceiling(ctx, W * 2, '#1b1424', '#3a2d4a', 30);
-        tex.refresh();
+  // Yakın kayalar: koyu, seyrek ve uzun
+  const near = newCanvas(scene, `bg-game-near-${id}`, W * 2, H);
+  if (near) {
+    const { ctx, tex } = near;
+    let x = 0;
+    while (x < W * 2) {
+      spire(ctx, W * 2, x, Math.round(H * 0.9), irand(45, 95), irand(14, 26),
+            theme.near.body, theme.near.light, theme.near.shade);
+      x += irand(30, 70);
     }
+    rockBand(ctx, W * 2, Math.round(H * 0.88), H, theme.near.band);
+    tex.refresh();
+  }
+
+  // Sarkıtlı tavan
+  const ceil = newCanvas(scene, `bg-game-ceiling-${id}`, W * 2, 40);
+  if (ceil) {
+    const { ctx, tex } = ceil;
+    ceiling(ctx, W * 2, theme.ceiling.body, theme.ceiling.edge, 30);
+    tex.refresh();
+  }
+
+  return {
+    sky: `bg-game-sky-${id}`, far: `bg-game-far-${id}`,
+    near: `bg-game-near-${id}`, ceiling: `bg-game-ceiling-${id}`
+  };
 }
 
 // ---------- GİRİŞ EKRANI: mağara ağzından denize batan güneş ----------

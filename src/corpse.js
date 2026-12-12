@@ -168,6 +168,11 @@ export function subscribeDeaths(fn) {
     return () => deathListeners.delete(fn);
 }
 
+/** Bölüm değişince çağrılır: önceki bölümün cesetleri yeni bölüme taşınmasın. */
+export function resetDeathFeed() {
+    knownDeaths.length = 0;
+}
+
 const deathKey = d => `${Math.round(d.x)}|${Math.round(d.y)}|${d.type}`;
 
 // ---------------------------------------------------------------------------

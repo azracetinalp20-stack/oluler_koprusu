@@ -6,12 +6,11 @@ const FONT = '"Press Start 2P", monospace';
 const BAR_X = 24, BAR_Y = 34, BAR_W = 280, BAR_H = 10;
 
 // Oyun sırasında üstte duran bilgi şeridi.
-// Kendiliğinden başlar, sadece oyun sahnesi açıkken (ve GAME OVER yokken) görünür.
+// Kendiliğinden başlar, sadece oyun oynanırken görünür.
 export default class HUDScene extends Phaser.Scene {
     constructor() { super({ key: 'HUD', active: true }); }
 
     preload() {
-        // ?oyun ile menü atlanırsa dil dosyaları yine de yüklensin
         if (!this.cache.json.exists('lang-tr')) preloadLangs(this);
     }
 
@@ -37,17 +36,19 @@ export default class HUDScene extends Phaser.Scene {
             .setOrigin(0).setScale(0, 1);
         this.barShine = this.add.rectangle(BAR_X + 1, BAR_Y + 1, BAR_W - 2, 2, 0xffe0a0)
             .setOrigin(0).setScale(0, 1);
-        // Beyaz çizgi: senin ulaştığın en uzak nokta
         this.meMark = this.add.rectangle(BAR_X, BAR_Y - 3, 2, BAR_H + 6, 0xffffff).setOrigin(0.5, 0);
+
+        // Orta: bölüm numarası
+        this.levelText = this.add.text(width / 2, 14, '', style('12px', '#ffd27a')).setOrigin(0.5, 0);
 
         // Sağ: toplam ölüm ve çevrimiçi
         this.deathText = this.add.text(width - 24, 14, '', style('10px', '#ffb3a0')).setOrigin(1, 0);
         this.onlineText = this.add.text(width - 24, 32, '', style('10px', '#b8f5a0')).setOrigin(1, 0);
 
         this.root.add([this.progressText, barBg, this.barFill, this.barShine,
-        this.meMark, this.deathText, this.onlineText]);
+        this.meMark, this.levelText, this.deathText, this.onlineText]);
 
-        // Canlı veriler (Ecem'in network.js'i, corpse.js'teki güvenli net üzerinden)
+        // Canlı veriler
         net.onProgress(x => {
             this.maxX = x;
             this.setBar(true);
@@ -58,11 +59,20 @@ export default class HUDScene extends Phaser.Scene {
             const grew = this.totalDeaths !== null && totalDeaths > this.totalDeaths;
             this.totalDeaths = totalDeaths;
             this.online = online;
-            // GAME OVER'daki "Cesedin artık N kişi için bir köprü" cümlesi buradan beslenir
             this.registry.set('totalPlayers', Math.max(1, online));
             this.registry.set('totalDeaths', totalDeaths);
             this.refreshTexts();
             if (grew) this.pulse(this.deathText);
+        });
+
+        // Bölüm bitince: oyunu durdur, bitiş ekranını aç
+        this.game.events.on('level-complete', d => {
+            if (!this.scene.get('LevelClear') || this.scene.isActive('LevelClear')) return;
+            this.scene.pause('Game');
+            this.scene.launch('LevelClear', {
+                level: this.registry.get('level') ?? 1,
+                deaths: d?.deaths ?? 0
+            });
         });
     }
 
@@ -76,10 +86,7 @@ export default class HUDScene extends Phaser.Scene {
         const s = this.percent() / 100;
         this.tweens.killTweensOf([this.barFill, this.barShine]);
         if (animate) {
-            this.tweens.add({
-                targets: [this.barFill, this.barShine], scaleX: s,
-                duration: 700, ease: 'Cubic.easeOut'
-            });
+            this.tweens.add({ targets: [this.barFill, this.barShine], scaleX: s, duration: 700, ease: 'Cubic.easeOut' });
         } else {
             this.barFill.scaleX = s;
             this.barShine.scaleX = s;
@@ -88,33 +95,32 @@ export default class HUDScene extends Phaser.Scene {
 
     refreshTexts() {
         this.progressText.setText(t('hudProgress', { n: this.percent() }));
+        this.levelText.setText(t('levelN', { n: this.registry.get('level') ?? 1 }));
         this.deathText.setText(t('hudDeaths', { n: this.totalDeaths ?? 0 }));
         this.onlineText.setText(t('hudOnline', { n: this.online }));
     }
 
-    // Sayı değişince kısa bir zıplama
     pulse(obj) {
         this.tweens.add({ targets: obj, scale: { from: 1.35, to: 1 }, duration: 300, ease: 'Back.easeOut' });
     }
 
     update(time) {
+        // Oyun duraklatılınca (bölüm bitti) isActive false olur, HUD da gizlenir
         const show = this.scene.isActive('Game') && !this.scene.isActive('GameOver');
         this.root.setVisible(!!show);
         if (!show) return;
 
         const lw = this.registry.get('levelWidth');
-        if (lw && !this.barReady) {      // bölüm yüklenince çubuğu bir kere doğru yere koy
+        if (lw && !this.barReady) {
             this.barReady = true;
             this.setBar(false);
         }
 
-        // Senin konumun: oyun sahnesinin tuttuğu en uzak nokta
         const game = this.scene.get('Game');
         if (lw && typeof game?.maxX === 'number') {
             this.meMark.x = BAR_X + 1 + (BAR_W - 2) * Phaser.Math.Clamp(game.maxX / lw, 0, 1);
         }
 
-        // Saniyede bir yazıları tazele (dil değişirse de yakalanır)
         if (time - (this.lastRefresh || 0) > 1000) {
             this.lastRefresh = time;
             this.refreshTexts();
