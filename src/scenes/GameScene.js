@@ -8,7 +8,7 @@ import { planCoins } from '../coins.js';
 import { addCoins, getCoins, playerStats } from '../wallet.js';
 import {
     TILE, CORPSE_FILES, CorpseManager, ensureCorpseTextures,
-    net, subscribeDeaths, clearLocalDeaths
+    net, subscribeDeaths, clearLocalDeaths, getLevel
 } from '../corpse.js';
 
 // Tehlike karesine ne kadar girince ölünür (karenin üstünden piksel).
@@ -1038,7 +1038,11 @@ export default class GameScene extends Phaser.Scene {
         this.maxX = this.levelEndX;
         this.trackProgress(this.time.now, true);
         this.bankPouch(this.player.x, this.player.y - 50);
-        this.game.events.emit('level-complete', { x: this.player.x, y: this.player.y, deaths: this.sessionDeaths });
+        // level: Ecem'in istediği bölüm numarası (ölüm ve ilerleme kayıtlarındakiyle aynı, corpse.js getLevel).
+        // Firebase'e "bölüm bitti" bildirimini bitiş ekranı yapar (LevelClearScene -> progress.markCleared).
+        this.game.events.emit('level-complete', {
+            level: getLevel(), x: this.player.x, y: this.player.y, deaths: this.sessionDeaths
+        });
 
         // Bölüm bitti ekranını HUD açar (arayüz: LevelClearScene). O sahne yoksa eski yedek ekran.
         if (this.scene.get('LevelClear')) return;
