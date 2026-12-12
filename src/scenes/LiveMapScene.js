@@ -2,6 +2,7 @@
 // Sahibi: backend ve ses kişisi. Adres sonuna ?harita yazılınca açılır.
 import Phaser from "phaser";
 import { initNetwork, onDeath, onProgress, onStats } from "../network.js";
+import { addJoinQr } from "../fx/qr.js";
 
 // level1.json: 176 x 17 kare, kare boyutu 32 px
 const LEVEL_LENGTH = 5632; // 176 * 32 — bölümün piksel olarak uzunluğu (x)
@@ -110,6 +111,13 @@ export default class LiveMapScene extends Phaser.Scene {
       }, this.levelNo)
     );
     this.unsubs.push(onStats((s) => this.updateStats(s), this.levelNo));
+
+    // Sağ üstte oyunun QR kodu: jüri okutup katılır (arayüz: fx/qr.js)
+    try {
+      addJoinQr(this, width - 60, 54, 88);
+    } catch (e) {
+      console.warn("QR kod çizilemedi", e);
+    }
 
     // Sahne kapanınca dinleyicileri bırak
     this.events.once("shutdown", () => {

@@ -877,7 +877,7 @@ export default class GameScene extends Phaser.Scene {
         const fresh = !death.t || death.t >= this.createdAt - 5000;
         const corpse = this.corpses.add(death, { isMine: false, fresh });
         if (fresh) {
-            this.game.events.emit('corpse-added', { x: corpse.x, y: corpse.y, type: death.type, isMine: false });
+            this.game.events.emit('corpse-added', { x: corpse.x, y: corpse.y, type: death.type, isMine: false, name: death.name, emoji: death.emoji });
         }
     }
 

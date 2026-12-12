@@ -31,13 +31,34 @@ export default class NicknameScene extends Phaser.Scene {
         input.placeholder = t('nickPlaceholder');
         setTimeout(() => input.focus(), 100);
 
+        // Son söz: cesedinin üstünde görünecek emoji
+        const EMOJIS = ['💀', '😭', '🫡', '🙏', '😂', '🔥'];
+        let chosen = '💀';
+        try { chosen = localStorage.getItem('emoji') || '💀'; } catch (e) { }
+        if (!EMOJIS.includes(chosen)) chosen = '💀';
+        this.add.text(width / 2, height * 0.555, t('lastWord'), {
+            fontFamily: FONT, fontSize: '9px', color: '#a08c74'
+        }).setOrigin(0.5);
+        const emojiBtns = EMOJIS.map((e, i) => {
+            const b = this.add.text(width / 2 + (i - (EMOJIS.length - 1) / 2) * 46, height * 0.615, e, {
+                fontSize: '24px', padding: { x: 4, y: 4 }
+            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+            b.on('pointerdown', () => { chosen = e; refreshEmoji(); });
+            return b;
+        });
+        const refreshEmoji = () => emojiBtns.forEach(b => {
+            const on = b.text === chosen;
+            b.setAlpha(on ? 1 : 0.4).setScale(on ? 1.2 : 1);
+        });
+        refreshEmoji();
+
         // Uyarı yazısı
-        const warn = this.add.text(width / 2, height * 0.58, '', {
+        const warn = this.add.text(width / 2, height * 0.67, '', {
             fontFamily: FONT, fontSize: '10px', color: '#c0392b'
         }).setOrigin(0.5);
 
         // OYNA butonu, yanıp söner
-        const btn = this.add.text(width / 2, height * 0.7, t('nickStart'), {
+        const btn = this.add.text(width / 2, height * 0.77, t('nickStart'), {
             fontFamily: FONT, fontSize: '18px', color: '#ffffff'
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
         this.tweens.add({ targets: btn, alpha: 0.3, duration: 500, yoyo: true, repeat: -1 });
@@ -51,6 +72,8 @@ export default class NicknameScene extends Phaser.Scene {
                 return;
             }
             this.registry.set('playerName', nick);
+            this.registry.set('emoji', chosen);
+            try { localStorage.setItem('emoji', chosen); } catch (e) { }
             try { localStorage.setItem('nickname', nick); } catch (e) { }
 
             // Oyun sahnesi henüz yoksa (arkadaşın yazıyor) test mesajı göster

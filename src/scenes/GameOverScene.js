@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { t } from '../i18n.js';
 import { deathSmoke } from '../fx/effects.js';
+import { playSfx as audioSfx } from '../audio.js';
 
 const FONT = '"Press Start 2P", monospace';
 
@@ -35,7 +36,8 @@ export default class GameOverScene extends Phaser.Scene {
 
     // Ses dosyası eklendiyse çal, yoksa sessiz geç
     playSfx(key) {
-        if (this.cache.audio.exists(key)) this.sound.play(key);
+        const name = String(key).replace('sfx-', '');
+        if (name !== 'death') audioSfx(name);   // ölüm sesini audio.js zaten çalıyor
     }
 
     async create() {

@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { addAtmosphere } from '../fx/effects.js';
 import { getUnlocked, getPersonalCleared, watchGlobalCleared } from '../progress.js';
 import { playSfx } from '../audio.js';
+import * as network from '../network.js';
 import { prepareLevel } from '../levels/levelgen.js';
 
 const FONT = '"Press Start 2P", monospace';
@@ -58,7 +59,10 @@ export default class LevelSelectScene extends Phaser.Scene {
 
         // Dünyada biri yeni bir bölüm bitirirse kartlar canlı güncellenir
         const stop = watchGlobalCleared(() => this.drawPage());
-        this.events.once('shutdown', stop);
+        this.events.once('shutdown', () => {
+            stop();
+            (this.statSubs ?? []).forEach(off => typeof off === 'function' && off());
+        });
     }
 
     changePage(dir) {
@@ -70,6 +74,8 @@ export default class LevelSelectScene extends Phaser.Scene {
 
     drawPage() {
         this.cards.removeAll(true);
+        (this.statSubs ?? []).forEach(off => typeof off === 'function' && off());
+        this.statSubs = [];
         const { width } = this.scale;
         const unlocked = getUnlocked();
         const cleared = getPersonalCleared();
@@ -104,6 +110,14 @@ export default class LevelSelectScene extends Phaser.Scene {
                 fontFamily: FONT, fontSize: n > 99 ? '22px' : '30px', color: '#fff1d6',
                 stroke: '#1c0d12', strokeThickness: 6
             }).setOrigin(0.5));
+            // Bu bölümde dünyada kaç kişi öldü (canlı)
+            const stat = this.add.text(0, 18, '', {
+                fontFamily: FONT, fontSize: '8px', color: '#c8b8a0'
+            }).setOrigin(0.5);
+            c.add(stat);
+            try {
+                this.statSubs.push(network.onStats(s => stat.setText(t('cardDeaths', { n: s.levelDeaths ?? 0 })), n));
+            } catch (e) { }
             c.add(this.add.text(0, 36, done ? '★' : t('newLevel'), {
                 fontFamily: FONT, fontSize: '10px', color: done ? '#ffd27a' : '#ff8a3d'
             }).setOrigin(0.5));
