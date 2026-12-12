@@ -6,5 +6,8 @@
     "nickTooShort": "AT LEAST 2 CHARACTERS",
     "notLost": "But you didn't lose.",
     "bridge": "Your body is now a bridge for {n} people.",
-    "tapContinue": "TAP TO CONTINUE"
+    "tapContinue": "TAP TO CONTINUE",
+    "hudProgress": "HUMANITY: {n}%",
+    "hudDeaths": "DEATHS: {n}",
+    "hudOnline": "ONLINE: {n}"
 }
