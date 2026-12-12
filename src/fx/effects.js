@@ -201,6 +201,85 @@ export function installDeathEffects(scene) {
     };
     scene.game.events.on('player-died', onDeath);
     scene.events.once('shutdown', () => scene.game.events.off('player-died', onDeath));
+
+    installMovementDust(scene);
+    installCarriers(scene);
+}
+
+// ---------- HAREKET TOZU: koşarken ayaklardan, yere inerken iki yana, zıplarken püf
+function installMovementDust(scene) {
+    ensureDotTexture(scene);
+    const dust = scene.add.particles(0, 0, 'soft-dot', {
+        emitting: false,
+        speedX: { min: -40, max: 40 }, speedY: { min: -50, max: -10 },
+        scale: { start: 0.09, end: 0.02 }, alpha: { start: 0.55, end: 0 },
+        tint: [0xc8b8a0, 0xa08c74, 0xe8dcc8],
+        gravityY: 60, lifespan: { min: 300, max: 550 }
+    }).setDepth(9);
+
+    let wasOnGround = true, lastFallSpeed = 0, nextStep = 0;
+    const onGround = b => b.blocked.down || b.touching.down;
+
+    const onUpdate = time => {
+        const p = scene.player;
+        if (!p?.body || p.dead || p.inWater) return;
+        const b = p.body;
+        const grounded = onGround(b);
+        // Yere iniş: hızlı düşüyorduysa iki yana toz bulutu
+        if (grounded && !wasOnGround && lastFallSpeed > 260) {
+            dust.explode(Math.min(14, Math.round(lastFallSpeed / 40)), p.x, b.bottom);
+        }
+        // Koşarken adım tozu
+        if (grounded && Math.abs(b.velocity.x) > 120 && time > nextStep) {
+            nextStep = time + 90;
+            dust.explode(1, p.x - Math.sign(b.velocity.x) * 6, b.bottom);
+        }
+        if (!grounded) lastFallSpeed = Math.max(0, b.velocity.y);
+        wasOnGround = grounded;
+    };
+    const onJump = ({ x, y } = {}) => dust.explode(6, x, y);
+
+    scene.events.on('update', onUpdate);
+    scene.game.events.on('player-jump', onJump);
+    scene.events.once('shutdown', () => {
+        scene.events.off('update', onUpdate);
+        scene.game.events.off('player-jump', onJump);
+    });
+}
+
+// ---------- SENİ TAŞIYANLAR: başkasının cesedine basınca "🙏 İSİM", bölüm sonunda liste
+function installCarriers(scene) {
+    const T = 32;
+    const carriers = [];               // bu bölümde üstüne basılan cesetlerin sahipleri
+    const thanked = new Set();         // aynı cesede ikinci kez teşekkür yok
+    scene.registry.set('carriers', carriers);
+    const me = () => [...String(scene.registry.get('playerName') ?? '')].slice(0, 3).join('').toUpperCase();
+
+    const onUpdate = () => {
+        const p = scene.player;
+        const cells = scene.corpses?.cells;
+        if (!p?.body || p.dead || !cells) return;
+        const b = p.body;
+        if (!(b.blocked.down || b.touching.down)) return;
+        const col = Math.floor(p.x / T), row = Math.floor((b.bottom + 2) / T);
+        const corpse = cells.get(`${col},${row}`);
+        if (!corpse || corpse.isMine || thanked.has(corpse)) return;
+        thanked.add(corpse);
+        const name = corpse.labels?.[0]?.text;
+        if (!name || name === me()) return;
+        if (!carriers.includes(name)) carriers.push(name);
+
+        // Cesedin üstünde kısa bir teşekkür
+        const label = scene.add.text(corpse.x, corpse.y - 26, `🙏 ${name}`, {
+            fontFamily: '"Press Start 2P", monospace', fontSize: '8px', color: '#ffd27a',
+            stroke: '#1c0d12', strokeThickness: 3, padding: { top: 2, bottom: 2 }
+        }).setOrigin(0.5).setDepth(20);
+        scene.tweens.add({ targets: label, y: label.y - 18, alpha: 0, duration: 1200, onComplete: () => label.destroy() });
+        corpse.setTintFill?.(0xffe6a0);
+        scene.time.delayedCall(120, () => corpse.clearTint?.());
+    };
+    scene.events.on('update', onUpdate);
+    scene.events.once('shutdown', () => scene.events.off('update', onUpdate));
 }
 
 // ---------- ATMOSFER ----------

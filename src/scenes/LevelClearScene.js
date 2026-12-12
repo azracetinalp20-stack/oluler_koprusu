@@ -64,6 +64,18 @@ export default class LevelClearScene extends Phaser.Scene {
         playSfx('coin');
         await this.wait(600);
 
+        // Seni taşıyanlar: bu bölümde üstüne bastığın cesetlerin sahipleri
+        const carriers = this.registry.get('carriers') ?? [];
+        const line = carriers.length
+            ? `${t('carriedBy', { n: carriers.length })}  ${carriers.slice(0, 8).join(' · ')}${carriers.length > 8 ? ' …' : ''}`
+            : t('carriedNone');
+        const carriedText = this.add.text(width / 2, height * 0.69, line, {
+            fontFamily: FONT, fontSize: '10px', color: '#ffd27a', align: 'center',
+            stroke: '#1c0d12', strokeThickness: 4, wordWrap: { width: width * 0.85 }
+        }).setOrigin(0.5).setAlpha(0);
+        this.tweens.add({ targets: carriedText, alpha: 1, duration: 600 });
+        await this.wait(500);
+
         // Butonlar
         this.makeButton(width / 2 - 150, height * 0.8, t('nextLevel'), () => this.goNext());
         this.makeButton(width / 2 + 150, height * 0.8, t('levelsBtn'), () => this.goLevels());

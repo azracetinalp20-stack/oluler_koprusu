@@ -26,11 +26,26 @@ export default class MenuScene extends Phaser.Scene {
         addAtmosphere(this, 'menu');
 
         // Başlık: krem renk, koyu dış çizgi, sıcak parıltı
-        this.add.text(width / 2, height * 0.22, t('title'), {
+        const title = this.add.text(width / 2, height * 0.22, t('title'), {
             fontFamily: FONT, fontSize: '34px', color: '#fff1d6',
             stroke: '#1c0d12', strokeThickness: 8,
             shadow: { offsetX: 0, offsetY: 0, color: '#ff8a3d', blur: 20, fill: true }
         }).setOrigin(0.5);
+
+        // Hafifçe süzülür
+        this.tweens.add({ targets: title, y: title.y - 6, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+        // Arada bir atari ekranı gibi kısa bir glitch: kayma + kırmızı/camgöbeği gölge
+        const glitch = () => {
+            const baseX = width / 2;
+            const steps = [[-5, '#ff2a4a'], [4, '#3ad7ff'], [-2, '#ff2a4a'], [0, null]];
+            steps.forEach(([dx, color], i) => this.time.delayedCall(i * 55, () => {
+                title.setX(baseX + dx);
+                title.setShadow(color ? -dx : 0, 0, color ?? '#ff8a3d', color ? 0 : 20, true, true);
+            }));
+            this.time.delayedCall(Phaser.Math.Between(2500, 5000), glitch);
+        };
+        this.time.delayedCall(1800, glitch);
 
         // Alt yazı
         this.add.text(width / 2, height * 0.33, t('tagline'), {
