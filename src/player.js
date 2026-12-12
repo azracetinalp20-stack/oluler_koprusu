@@ -39,6 +39,9 @@ const FOOT = BODY.offsetY + BODY.height - 24;
 const DEATH_ANIM = { spike: 'die', lava: 'dissolve', water: 'dissolve', fall: 'dissolve' };
 const DEATH_TINT = { lava: 0xffa060, water: 0x9fd8ff };
 
+// Sersemlemişken (sarkıt çarpınca) tuşlar dinlenmez.
+const NO_INPUT = { left: false, right: false, jump: false, jumpPressed: false };
+
 export default class Player extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y) {
         super(scene, x, y - FOOT, 'player', 0);
@@ -67,6 +70,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         this.wasOnGround = true;
         this.airVelocityY = 0;
         this.landUntil = 0;
+        this.stunUntil = 0;
         this.body.setGravityY(0);
         this.body.setAllowGravity(true);
     }
@@ -121,6 +125,23 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         this.body.setAllowGravity(true);
     }
 
+    /** Zıplatan kristal gibi dışarıdan yukarı fırlatma: tuşu bırakınca kısalmaz. */
+    launch(velocity) {
+        if (this.dead || this.frozen) return;
+        this.body.setVelocityY(-velocity);
+        this.canCutJump = false;
+        this.lastGroundAt = -Infinity;
+        this.jumpPressedAt = -Infinity;
+    }
+
+    /** Sarkıt çarpınca: savrulur ve kısa bir süre kontrol edilemez. */
+    knockback(vx, vy, ms) {
+        if (this.dead || this.frozen) return;
+        this.body.setVelocity(vx, vy);
+        this.canCutJump = false;
+        this.stunUntil = this.scene.time.now + ms;
+    }
+
     /**
      * @param {number} time
      * @param {number} delta
@@ -129,6 +150,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
      */
     update(time, delta, input, env) {
         if (this.dead || this.frozen) return;
+        if (time < this.stunUntil) input = NO_INPUT;
 
         const dt = delta / 1000;
         const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
