@@ -117,6 +117,8 @@ export function generateLevel(n) {
     if (lowCeiling && x - 2 - lastHigh > 8) {
       // Alçak tavan: üstünden atlanamaz, ancak cesetlerin üstünden geçilir
       bricks(x - 2, x + len + 1, 8, 10);
+      // Üstünde diken: çift zıplamayla tavanın üstüne çıkan ölür (cesedi oraya köprü olur)
+      for (let c = x - 2; c <= x + len + 1; c++) set(c, 7, G.SPIKE);
     } else if (len >= 6 && chance(lerp(0.85, 0.15, d))) {
       // Yardımcı yüzen platformlar: ilk bölümlerde bol, sonra azalır
       for (let px = x + 1; px < x + len - 2; px += irand(5, 7)) { bricks(px, px + 2, 10, 10); lastHigh = px + 2; }

@@ -4,6 +4,8 @@ import { buildCharacter, loadLook, normalizeLook } from '../character.js';
 import Controls from '../controls.js';
 import { addAtmosphere, installDeathEffects } from '../fx/effects.js';
 import { t, getLang } from '../i18n.js';
+import { planCoins } from '../coins.js';
+import { addCoins, getCoins, playerStats } from '../wallet.js';
 import {
     TILE, CORPSE_FILES, CorpseManager, ensureCorpseTextures,
     net, subscribeDeaths, clearLocalDeaths
@@ -24,9 +26,12 @@ const STALACTITE = { triggerX: 80, shakeMs: 350, gravity: 1400, maxSpeed: 900, r
 
 // Dil dosyasında (assets/lang/*.json) yoksa bunlar kullanılır.
 const TEXT = {
-    tr: { checkpoint: 'KAYIT NOKTASI' },
-    en: { checkpoint: 'CHECKPOINT' }
+    tr: { checkpoint: 'KAYIT NOKTASI', coinsLost: 'KESE DÜŞTÜ', coinsBanked: 'KASAYA' },
+    en: { checkpoint: 'CHECKPOINT', coinsLost: 'POUCH LOST', coinsBanked: 'BANKED' }
 };
+
+// Coin: toplanan önce kesede, kayıt noktası/bitişte kasaya (wallet.js); ölünce kesedekiler yerine döner.
+const COIN = { radius: 10, size: 24, frames: 8, fps: 10 };
 
 // Süs parçalarının ışığı: [renk, ışığın parçadaki yeri x (0-1), y (0-1, üstten), büyüklük]
 const DECOR_GLOW = {
@@ -86,6 +91,10 @@ export default class GameScene extends Phaser.Scene {
         if (!this.textures.exists('decor')) {
             this.load.atlas('decor', 'assets/sprites/decor.png', 'assets/sprites/decor.json');
         }
+        if (!this.textures.exists('coin')) {
+            this.load.spritesheet('coin', 'assets/sprites/coin.png', { frameWidth: COIN.size, frameHeight: COIN.size });
+        }
+        if (!this.textures.exists('coin-big')) this.load.image('coin-big', 'assets/sprites/coin_big.png');
         if (!this.cache.tilemap.exists(this.levelKey)) {
             this.load.tilemapTiledJSON(this.levelKey, `assets/levels/${this.levelKey}.json`);
         }
@@ -114,6 +123,10 @@ export default class GameScene extends Phaser.Scene {
         this.player.onJump = () => {
             this.game.events.emit('player-jump', { x: this.player.x, y: this.player.body.bottom });
         };
+        this.player.stats = playerStats();      // mağaza yükseltmeleri
+        this.player.onAirJump = () => {
+            this.burst(this.player.x, this.player.body.bottom, [0xffffff, 0xffd6e8, 0xb8e8ff], 10, 90, 0);
+        };
 
         this.physics.add.collider(this.player, this.layer);
         this.physics.add.collider(this.player, this.corpses.group, (player, corpse) => {
@@ -123,6 +136,7 @@ export default class GameScene extends Phaser.Scene {
             }
         });
         this.setupProps();
+        this.buildCoinCounter();
 
         this.controls = new Controls(this);
         this.setupCamera();
@@ -463,6 +477,7 @@ export default class GameScene extends Phaser.Scene {
         this.setupCheckpoints(named('checkpoint'));
         this.setupBouncers(named('bouncer'));
         this.setupStalactites(named('stalactite'));
+        this.setupCoins(objects);       // çöken taşlar katmandan ayrılmadan önce (yer hesabı karolara bakar)
         this.setupCrumbles();
     }
 
@@ -524,6 +539,7 @@ export default class GameScene extends Phaser.Scene {
             })
         });
         this.burst(cp.x, gemY, [0xe8c8ff, 0xb070ff, 0xffffff], 20, 140, 60);
+        this.bankPouch(cp.x, top - 30);
 
         const label = this.add.text(cp.x, top - 6, this.text('checkpoint'), {
             fontFamily: '"Press Start 2P"', fontSize: '10px', color: '#e8c8ff',
@@ -712,6 +728,114 @@ export default class GameScene extends Phaser.Scene {
         });
     }
 
+    // ---- coin
+
+    setupCoins(objects) {
+        this.coins = [];
+        this.pouch = [];
+        if (!this.textures.exists('coin')) return;
+        const animated = this.textures.get('coin').frameTotal > COIN.frames;
+        if (animated && !this.anims.exists('coin-spin')) {
+            this.anims.create({
+                key: 'coin-spin', frameRate: COIN.fps, repeat: -1,
+                frames: this.anims.generateFrameNumbers('coin', { start: 0, end: COIN.frames - 1 })
+            });
+        }
+        planCoins(this.layer, objects, this.goalRect).forEach(({ x, y }, i) => {
+            const sprite = this.add.sprite(x, y, 'coin', 0).setDepth(5);
+            if (animated) sprite.play({ key: 'coin-spin', startFrame: (i * 3) % COIN.frames });
+            this.coins.push({ x, y, sprite, state: 'idle' });
+        });
+    }
+
+    updateCoins() {
+        const b = this.player.body;
+        const r = COIN.radius;
+        for (const coin of this.coins) {
+            if (coin.state !== 'idle') continue;
+            if (coin.x + r > b.left && coin.x - r < b.right && coin.y + r > b.top && coin.y - r < b.bottom) {
+                this.collectCoin(coin);
+            }
+        }
+    }
+
+    collectCoin(coin) {
+        coin.state = 'pouch';
+        this.pouch.push(coin);
+        this.tweens.killTweensOf(coin.sprite);
+        this.tweens.add({
+            targets: coin.sprite, y: coin.y - 22, alpha: 0, scale: 1.4, duration: 260, ease: 'Quad.easeOut',
+            onComplete: () => coin.sprite.setVisible(false)
+        });
+        this.burst(coin.x, coin.y, [0xfff4c0, 0xffd27a, 0xff6a6a], 6, 70, 120);
+        this.game.events.emit('play-sfx', 'coin');
+        this.game.events.emit('coin-collected', { x: coin.x, y: coin.y, pouch: this.pouch.length });
+        this.refreshCoinCounter(true);
+    }
+
+    /** Kesedekiler kasaya (kayıt noktası, bitiş). */
+    bankPouch(x, y) {
+        const n = this.pouch.length;
+        if (!n) return;
+        this.pouch.forEach(coin => { coin.state = 'banked'; });
+        this.pouch = [];
+        const total = addCoins(n);
+        this.floatText(x, y, `+${n} ${this.text('coinsBanked')}`, '#ffd27a');
+        this.game.events.emit('coins-banked', { amount: n, total });
+        this.refreshCoinCounter(true);
+    }
+
+    /** Ölünce kesedekiler gider: coinler yerlerine geri döner. */
+    losePouch(x, y) {
+        const n = this.pouch.length;
+        if (!n) return;
+        for (const coin of this.pouch) {
+            coin.state = 'idle';
+            this.tweens.killTweensOf(coin.sprite);
+            coin.sprite.setPosition(coin.x, coin.y).setScale(1).setAlpha(0).setVisible(true);
+            this.tweens.add({ targets: coin.sprite, alpha: 1, delay: 700, duration: 400 });
+        }
+        this.pouch = [];
+        this.floatText(x, y, `-${n} ${this.text('coinsLost')}`, '#ff8a8a');
+        this.game.events.emit('coins-lost', { amount: n });
+        this.refreshCoinCounter(false);
+    }
+
+    floatText(x, y, label, color) {
+        const txt = this.add.text(x, y, label, {
+            fontFamily: '"Press Start 2P"', fontSize: '10px', color, stroke: '#1a0d10', strokeThickness: 4
+        }).setOrigin(0.5, 1).setDepth(20);
+        this.tweens.add({ targets: txt, y: y - 28, alpha: 0, delay: 500, duration: 900, onComplete: () => txt.destroy() });
+    }
+
+    /** Sol üstte, HUD çubuğunun altında: kasa ve kese. */
+    buildCoinCounter() {
+        const x = 24;
+        const y = 62;
+        const icon = this.textures.exists('coin-big')
+            ? this.add.image(x + 10, y, 'coin-big').setScale(20 / 48)
+            : this.add.circle(x + 10, y, 10, 0xe3101f).setStrokeStyle(2, 0xffffff);
+        const style = { fontFamily: '"Press Start 2P"', fontSize: '12px', stroke: '#1a0d10', strokeThickness: 4 };
+        this.coinText = this.add.text(x + 26, y, '', { ...style, color: '#fff1d6' }).setOrigin(0, 0.5);
+        this.pouchText = this.add.text(0, y, '', { ...style, fontSize: '10px', color: '#ffd27a' }).setOrigin(0, 0.5);
+        this.coinIcon = icon;
+        icon.baseScale = icon.scale;
+        [icon, this.coinText, this.pouchText].forEach(o => o.setScrollFactor(0).setDepth(1500));
+        this.refreshCoinCounter(false);
+    }
+
+    refreshCoinCounter(pulse) {
+        if (!this.coinText) return;
+        this.coinText.setText(String(getCoins()));
+        this.pouchText.setText(this.pouch.length ? `+${this.pouch.length}` : '');
+        this.pouchText.x = this.coinText.x + this.coinText.width + 8;
+        if (pulse) {
+            const base = this.coinIcon.baseScale;
+            this.tweens.killTweensOf(this.coinIcon);
+            this.tweens.add({ targets: this.coinIcon, scale: { from: base * 1.35, to: base }, duration: 180 });
+        }
+    }
+
     setupCamera() {
         const cam = this.cameras.main;
         cam.setBounds(0, 0, this.map.widthInPixels, this.map.heightInPixels);
@@ -734,6 +858,7 @@ export default class GameScene extends Phaser.Scene {
         const hazard = this.scanHazards();
         player.update(time, delta, this.controls, { inWater: hazard.water !== null });
         this.updateCheckpoints();
+        this.updateCoins();
 
         if (hazard.kill) {
             const cell = this.topOfHazard(hazard.kill);
@@ -826,6 +951,7 @@ export default class GameScene extends Phaser.Scene {
 
         player.die(type);
         this.controls.setEnabled(false);
+        this.losePouch(player.x, player.y - 30);
         this.sessionDeaths++;
         this.trackProgress(this.time.now, true);
 
@@ -900,6 +1026,7 @@ export default class GameScene extends Phaser.Scene {
         this.controls.setEnabled(false);
         this.maxX = this.levelEndX;
         this.trackProgress(this.time.now, true);
+        this.bankPouch(this.player.x, this.player.y - 50);
         this.game.events.emit('level-complete', { x: this.player.x, y: this.player.y, deaths: this.sessionDeaths });
 
         // Bölüm bitti ekranını HUD açar (arayüz: LevelClearScene). O sahne yoksa eski yedek ekran.

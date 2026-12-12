@@ -4,6 +4,7 @@ import { addAtmosphere } from '../fx/effects.js';
 import {
     CATEGORIES, FRAME, FOOT_Y, buildCharacter, loadLook, saveLook, randomLook, normalizeLook
 } from '../character.js';
+import { getCoins } from '../wallet.js';
 
 const FONT = '"Press Start 2P", monospace';
 const PREVIEW = 'player-preview';
@@ -15,12 +16,12 @@ const SHOWCASE = ['idle', 'walk', 'run', 'jump', 'fall', 'swim', 'die', 'dissolv
 // Dil dosyasında (assets/lang/*.json) yoksa bunlar kullanılır.
 const TEXT = {
     tr: {
-        charReady: 'HAZIR', charRandom: 'RASTGELE', charTapHint: 'KARAKTERE DOKUN',
+        charReady: 'HAZIR', charRandom: 'RASTGELE', charTapHint: 'KARAKTERE DOKUN', charShop: 'MAĞAZA',
         anim_idle: 'BEKLE', anim_walk: 'YÜRÜ', anim_run: 'KOŞ', anim_jump: 'ZIPLA',
         anim_fall: 'DÜŞ', anim_swim: 'YÜZ', anim_die: 'DİKEN', anim_dissolve: 'LAV / SU'
     },
     en: {
-        charReady: 'READY', charRandom: 'RANDOM', charTapHint: 'TAP THE CHARACTER',
+        charReady: 'READY', charRandom: 'RANDOM', charTapHint: 'TAP THE CHARACTER', charShop: 'SHOP',
         anim_idle: 'IDLE', anim_walk: 'WALK', anim_run: 'RUN', anim_jump: 'JUMP',
         anim_fall: 'FALL', anim_swim: 'SWIM', anim_die: 'SPIKES', anim_dissolve: 'LAVA / WATER'
     }
@@ -32,6 +33,10 @@ const TEXT = {
  */
 export default class CharacterScene extends Phaser.Scene {
     constructor() { super('Character'); }
+
+    preload() {
+        if (!this.textures.exists('coin-big')) this.load.image('coin-big', 'assets/sprites/coin_big.png');
+    }
 
     create() {
         this.lang = this.registry.get('lang') ?? detectLang();
@@ -180,6 +185,26 @@ export default class CharacterScene extends Phaser.Scene {
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
         this.tweens.add({ targets: ready, alpha: 0.3, duration: 500, yoyo: true, repeat: -1 });
         ready.on('pointerdown', () => this.done());
+
+        // Sağ üst: kasadaki coin ve mağaza (ShopScene)
+        if (this.scene.get('Shop')) {
+            this.add.image(742, 52, 'coin-big').setScale(0.5);
+            this.add.text(762, 52, String(getCoins()), {
+                fontFamily: FONT, fontSize: '12px', color: '#fff1d6'
+            }).setOrigin(0, 0.5);
+            const shop = this.add.text(890, 52, this.text('charShop'), {
+                fontFamily: FONT, fontSize: '12px', color: '#1a0d10',
+                backgroundColor: '#ffd27a', padding: { x: 10, y: 8 }
+            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+            shop.on('pointerdown', () => this.openShop());
+        }
+    }
+
+    openShop() {
+        if (this.leaving || !this.scene.get('Shop')) return;
+        this.leaving = true;
+        saveLook(normalizeLook(this.look));
+        this.scene.start('Shop');
     }
 
     bindKeys() {
@@ -191,6 +216,7 @@ export default class CharacterScene extends Phaser.Scene {
         on(['LEFT', 'A'], () => this.change(this.row, -1));
         on(['RIGHT', 'D'], () => this.change(this.row, 1));
         on(['R'], () => this.randomize());
+        on(['M'], () => this.openShop());
         on(['ENTER', 'SPACE'], () => this.done());
     }
 

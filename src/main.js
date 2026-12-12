@@ -13,6 +13,7 @@ const audio = Object.values(import.meta.glob('./audio.js', { eager: true }))[0];
 //   ?harita  -> canlı harita (LiveMap) ile aç
 //   ?oyun    -> menüyü atlayıp doğrudan bölüme gir (geliştirirken pratik)
 //   ?karakter -> doğrudan karakter tasarlama ekranı
+//   ?magaza  -> doğrudan mağaza
 //   ?debug   -> fizik gövdelerini göster
 const params = new URLSearchParams(window.location.search);
 
@@ -20,6 +21,8 @@ const ORDER = params.has('harita')
     ? ['LiveMapScene', 'MenuScene', 'CharacterScene', 'GameScene', 'GameOverScene']
     : params.has('oyun')
         ? ['GameScene', 'GameOverScene', 'MenuScene', 'CharacterScene', 'LiveMapScene']
+        : params.has('magaza')
+            ? ['ShopScene', 'CharacterScene', 'GameScene', 'GameOverScene', 'MenuScene', 'LiveMapScene']
         : params.has('karakter')
             ? ['CharacterScene', 'GameScene', 'GameOverScene', 'MenuScene', 'LiveMapScene']
             : ['MenuScene', 'CharacterScene', 'GameScene', 'GameOverScene', 'LiveMapScene'];

@@ -18,6 +18,18 @@ export const MOVE = {
     maxFall: 620
 };
 
+/**
+ * Çift zıplama (mağaza). Yükseğe çıkarır ama boşluk geçme mesafesini uzatmaz,
+ * yoksa ceset köprüsü gereken boşluklar tek başına geçilirdi:
+ *   power         ikinci zıplamanın gücü (birincinin oranı)
+ *   maxFallSpeed  sadece zıplamanın tepesine yakınken kullanılır (bundan hızlı düşerken olmaz;
+ *                 o zaman basılan tuş yere inince normal zıplama sayılır)
+ *   drift         ikinci zıplamadan sonra yere inene kadar ileri hız bu orana düşer
+ * Ölçüm (her basış anı denendi): en uzak atlama 6,0 -> 6,4 kare, yükseklik 114 -> 186 px.
+ * Bütün yükseltmelerle 7,9 -> 8,4 kare, 143 -> 234 px.
+ */
+export const AIR_JUMP = { power: 0.8, maxFallSpeed: 150, drift: 0.35 };
+
 export const SWIM = {
     maxSpeedX: 80,
     accel: 500,
@@ -53,6 +65,11 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         this.setCollideWorldBounds(true);
 
         this.onJump = null;     // GameScene bağlar: player-jump olayı
+        // Mağaza yükseltmeleriyle değişen değerler (GameScene wallet.playerStats() ile verir)
+        this.stats = {
+            jumpVelocity: MOVE.jumpVelocity, runSpeed: MOVE.runSpeed,
+            drownMs: SWIM.drownMs, doubleJump: false
+        };
         this.reset();
     }
 
@@ -66,6 +83,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         this.jumpPressedAt = -Infinity;
         this.lastPaddleAt = -Infinity;
         this.canCutJump = false;
+        this.airJumpUsed = false;
         this.iceUntil = 0;
         this.wasOnGround = true;
         this.airVelocityY = 0;
@@ -80,7 +98,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     get drowned() {
-        return this.waterTime >= SWIM.drownMs;
+        return this.waterTime >= this.stats.drownMs;
     }
 
     respawn(x, y) {
@@ -156,7 +174,10 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         const onGround = this.onGround;
 
-        if (onGround) this.lastGroundAt = time;
+        if (onGround) {
+            this.lastGroundAt = time;
+            this.airJumpUsed = false;
+        }
         if (input.jumpPressed) this.jumpPressedAt = time;
 
         // Suya giren, sudan çıkıp sağlam bir yere (kıyı, sal) basana kadar "ıslak"tır:
@@ -192,7 +213,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         if (dir !== 0) {
             const turning = Math.sign(vx) !== 0 && Math.sign(vx) !== dir;
             const rate = turning ? accel + decel : accel;
-            vx = approach(vx, dir * MOVE.runSpeed, rate * dt);
+            const top = this.stats.runSpeed * (this.airJumpUsed && !onGround ? AIR_JUMP.drift : 1);
+            vx = approach(vx, dir * top, rate * dt);
         } else {
             vx = approach(vx, 0, decel * dt);
         }
@@ -201,11 +223,20 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         const buffered = time - this.jumpPressedAt <= MOVE.jumpBufferMs;
         const coyote = time - this.lastGroundAt <= MOVE.coyoteMs;
         if (buffered && coyote) {
-            body.setVelocityY(-MOVE.jumpVelocity);
+            body.setVelocityY(-this.stats.jumpVelocity);
             this.jumpPressedAt = -Infinity;
             this.lastGroundAt = -Infinity;
             this.canCutJump = true;
             this.onJump?.();
+        } else if (input.jumpPressed && !onGround && this.stats.doubleJump && !this.airJumpUsed
+            && body.velocity.y < AIR_JUMP.maxFallSpeed) {
+            // Çift zıplama (mağaza): havada bir kez, tepeye yakınken
+            body.setVelocityY(-this.stats.jumpVelocity * AIR_JUMP.power);
+            this.airJumpUsed = true;
+            this.jumpPressedAt = -Infinity;
+            this.canCutJump = true;
+            this.onJump?.();
+            this.onAirJump?.();
         }
 
         if (this.canCutJump && !input.jump && body.velocity.y < 0) {
