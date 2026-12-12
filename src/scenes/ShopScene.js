@@ -7,14 +7,14 @@ const FONT = '"Press Start 2P", monospace';
 
 const TEXT = {
     tr: {
-        shopTitle: 'MAĞAZA', shopBuy: 'SATIN AL', shopOwned: 'ALINDI', shopBack: 'GERİ', shopNoCoins: 'COIN YETMİYOR',
+        shopTitle: 'MAĞAZA', shopBuy: 'SATIN AL', shopOwned: 'ALINDI', shopBack: 'GERİ', shopNoCoins: 'BOZOK COIN YETMİYOR',
         shopBought: 'ALINDI!', shopHint: 'A/D SEÇ   ENTER AL   ESC GERİ',
-        shopRule: 'Coinler kayıt noktasında ve bitişte kasaya girer. Ölünce kesedekiler düşer.'
+        shopRule: 'Bozok Coinler kayıt noktasında ve bitişte kasaya girer. Ölünce kesedekiler düşer.'
     },
     en: {
-        shopTitle: 'SHOP', shopBuy: 'BUY', shopOwned: 'OWNED', shopBack: 'BACK', shopNoCoins: 'NOT ENOUGH COINS',
+        shopTitle: 'SHOP', shopBuy: 'BUY', shopOwned: 'OWNED', shopBack: 'BACK', shopNoCoins: 'NOT ENOUGH BOZOK COINS',
         shopBought: 'BOUGHT!', shopHint: 'A/D SELECT   ENTER BUY   ESC BACK',
-        shopRule: 'Coins are banked at checkpoints and the finish. Dying drops your pouch.'
+        shopRule: 'Bozok Coins are banked at checkpoints and the finish. Dying drops your pouch.'
     }
 };
 
@@ -80,6 +80,9 @@ export default class ShopScene extends Phaser.Scene {
         this.walletText = this.add.text(width - 124, 52, '', {
             fontFamily: FONT, fontSize: '16px', color: '#fff1d6'
         }).setOrigin(0, 0.5);
+        this.add.text(width - 150, 80, 'BOZOK COIN', {
+            fontFamily: FONT, fontSize: '8px', color: '#ffd27a', stroke: '#1c0d12', strokeThickness: 3
+        }).setOrigin(0.15, 0.5);
 
         this.cards = UPGRADES.map((u, i) => this.buildCard(u, i));
         this.buildFooter();

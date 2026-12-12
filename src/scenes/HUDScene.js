@@ -18,7 +18,7 @@ export default class HUDScene extends Phaser.Scene {
         setLang(this, detectLang());
 
         // Ekran geçişleri: her ana sahne açılırken kısa bir kararıp açılma
-        const FADE_SCENES = ['Menu', 'Nickname', 'Character', 'LevelSelect', 'Game', 'LiveMap'];
+        const FADE_SCENES = ['Menu', 'Nickname', 'Character', 'LevelSelect', 'Game', 'LiveMap', 'Tutorial'];
         for (const key of FADE_SCENES) {
             const sc = this.scene.get(key);
             sc?.sys.events.on('create', () => sc.cameras.main.fadeIn(350, 13, 6, 8));

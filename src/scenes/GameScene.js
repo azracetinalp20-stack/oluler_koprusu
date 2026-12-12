@@ -37,8 +37,8 @@ const HEALTH = {
 
 // Dil dosyasında (assets/lang/*.json) yoksa bunlar kullanılır.
 const TEXT = {
-    tr: { checkpoint: 'KAYIT NOKTASI', coinsLost: 'KESE DÜŞTÜ', coinsBanked: 'KASAYA' },
-    en: { checkpoint: 'CHECKPOINT', coinsLost: 'POUCH LOST', coinsBanked: 'BANKED' }
+    tr: { checkpoint: 'KAYIT NOKTASI', coinsLost: 'BOZOK COIN DÜŞTÜ', coinsBanked: 'BOZOK COIN KASAYA' },
+    en: { checkpoint: 'CHECKPOINT', coinsLost: 'BOZOK COINS LOST', coinsBanked: 'BOZOK COINS BANKED' }
 };
 
 // Coin: toplanan önce kesede, kayıt noktası/bitişte kasaya (wallet.js); ölünce kesedekiler yerine döner.
