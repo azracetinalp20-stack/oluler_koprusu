@@ -55,7 +55,8 @@ export default class HUDScene extends Phaser.Scene {
             this.refreshTexts();
         });
 
-        net.onStats(({ totalDeaths, online }) => {
+        net.onStats(({ totalDeaths: allDeaths, levelDeaths, online }) => {
+            const totalDeaths = levelDeaths ?? allDeaths ?? 0;   // bu bölümdeki ölümler
             const grew = this.totalDeaths !== null && totalDeaths > this.totalDeaths;
             this.totalDeaths = totalDeaths;
             this.online = online;

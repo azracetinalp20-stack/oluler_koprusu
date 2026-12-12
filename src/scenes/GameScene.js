@@ -2,11 +2,8 @@ import Phaser from 'phaser';
 import Player from '../player.js';
 import { buildCharacter, loadLook, normalizeLook } from '../character.js';
 import Controls from '../controls.js';
-<<<<<<< HEAD
 import { addAtmosphere, installDeathEffects } from '../fx/effects.js';
-=======
 import { t, getLang } from '../i18n.js';
->>>>>>> d7aa2402058b942b30e384701ba054bf6d6703aa
 import {
     TILE, CORPSE_FILES, CorpseManager, ensureCorpseTextures,
     net, subscribeDeaths, clearLocalDeaths
@@ -183,15 +180,13 @@ export default class GameScene extends Phaser.Scene {
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
         this.physics.world.setBoundsCollision(true, true, true, false);
 
-<<<<<<< HEAD
-        // Arka plan bölümün temasından (arayüz: fx/effects.js). Eski mor arka plan: this.drawBackground(map.widthInPixels);
-        addAtmosphere(this, 'game', this.registry.get('level') ?? 1);
-=======
         this.ensureFxTextures();
-        this.drawBackground(map.widthInPixels);
+        // 1. bölüm: takımın mağara resmi. 2+ bölümler: her bölümde farklı tema (arayüz: fx/effects.js)
+        const levelNo = this.registry.get('level') ?? 1;
+        if (levelNo === 1) this.drawBackground(map.widthInPixels);
+        else addAtmosphere(this, 'game', levelNo);
         this.drawDecor(map);
         this.addHazardEffects();
->>>>>>> d7aa2402058b942b30e384701ba054bf6d6703aa
         this.drawGoal();
     }
 

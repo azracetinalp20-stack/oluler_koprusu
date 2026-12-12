@@ -4,8 +4,7 @@
 // Harita, level1.json ile aynı Tiled biçiminde üretilir; GameScene farkı anlamaz.
 import Phaser from 'phaser';
 import { getTheme } from './themes.js';
-import * as network from '../network.js';
-import { resetDeathFeed } from '../corpse.js';
+import { setLevel, getLevel } from '../corpse.js';
 
 const T = 32;          // kare boyutu (px)
 const H = 17;          // harita yüksekliği (kare)
@@ -196,6 +195,12 @@ function drawTiles(ctx, th) {
   // 8: uçurum: boş bırakılır, arka plan görünür
 }
 
+// Bizim çizdiğimiz karolar varsa kaldır; GameScene tiles.png'yi yeniden yükler
+function useTeamTiles(scene) {
+  const tm = scene.textures;
+  if (tm.exists('tiles') && tm.get('tiles').oluTheme) tm.remove('tiles');
+}
+
 function makeThemedTiles(scene, theme) {
   const tm = scene.textures;
   if (tm.exists('tiles')) {
@@ -223,15 +228,13 @@ function makeThemedTiles(scene, theme) {
 export function prepareLevel(scene, n) {
   const key = `level${n}`;
 
-  // Bölüm değiştiyse: eski bölümün cesetlerini unut, veriyi yeni bölüme taşı
-  if (typeof network.getLevel === 'function' && network.getLevel() !== n) {
-    resetDeathFeed();
-    network.setLevel?.(n);
-  }
+  // Bölüm değiştiyse: eski bölümün cesetlerini unut, ceset/ilerleme/sayaç yeni bölüme geçsin
+  if (getLevel() !== n) setLevel(n);
 
   if (n > 1 && !scene.cache.tilemap.exists(key)) {
     scene.cache.tilemap.add(key, { format: Phaser.Tilemaps.Formats.TILED_JSON, data: generateLevel(n) });
   }
-  makeThemedTiles(scene, getTheme(n));
+  if (n === 1) useTeamTiles(scene);        // 1. bölüm: takımın tiles.png'si
+  else makeThemedTiles(scene, getTheme(n)); // 2+: temaya göre boyanmış karolar
   return key;
 }
