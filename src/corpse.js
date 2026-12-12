@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { corpseTexture } from './fx/corpseArt.js';
 
 export const TILE = 32;
 export const DEATH_TYPES = ['lava', 'spike', 'water', 'fall'];
@@ -317,7 +318,9 @@ export class CorpseManager {
         const y = row * TILE + TILE / 2;
         const scene = this.scene;
 
-        const sprite = this.group.create(x, y, CORPSE_TEXTURE[death.type] ?? 'corpse-spike');
+        // Ölen karakterin taşa/obsidyene/buza dönüşmüş hali (arayüz: fx/corpseArt.js); olmazsa eski görsel
+        const texture = corpseTexture(scene, death, isMine) ?? CORPSE_TEXTURE[death.type] ?? 'corpse-spike';
+        const sprite = this.group.create(x, y, texture);
         sprite.setDisplaySize(TILE, TILE).setDepth(5);
         sprite.refreshBody();
         sprite.corpseType = death.type;
