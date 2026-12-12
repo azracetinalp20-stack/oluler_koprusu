@@ -3,26 +3,39 @@
     ".read": false,
     ".write": false,
 
-    "deaths": {
-      ".read": true,
-      "$id": {
-        ".write": "!data.exists() && newData.exists()",
-        ".validate": "newData.hasChildren(['x','y','type','emoji','name','t'])",
-        "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
-        "y": { ".validate": "newData.isNumber() && newData.val() >= -2000 && newData.val() <= 20000" },
-        "type": { ".validate": "newData.isString() && (newData.val() === 'lava' || newData.val() === 'spike' || newData.val() === 'water' || newData.val() === 'fall')" },
-        "emoji": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8" },
-        "name": { ".validate": "newData.isString() && newData.val().length === 3" },
-        "t": { ".validate": "newData.val() === now" },
-        "$other": { ".validate": false }
-      }
-    },
+    "levels": {
+      "$level": {
+        ".validate": "$level.matches(/^[0-9]{1,4}$/)",
 
-    "progress": {
-      ".read": true,
-      "maxX": {
-        ".write": true,
-        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000 && (!data.exists() || newData.val() >= data.val())"
+        "deaths": {
+          ".read": true,
+          ".indexOn": ["t"],
+          "$id": {
+            ".write": "!data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['x','y','type','emoji','name','t'])",
+            "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
+            "type": { ".validate": "newData.val() == 'lava' || newData.val() == 'spike' || newData.val() == 'water' || newData.val() == 'fall'" },
+            "emoji": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8" },
+            "name": { ".validate": "newData.isString() && newData.val().length == 3" },
+            "t": { ".validate": "newData.val() == now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "progress": {
+          ".read": true,
+          ".write": true,
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && (!data.exists() || newData.val() >= data.val())"
+        },
+
+        "count": {
+          ".read": true,
+          ".write": true,
+          ".validate": "newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1))"
+        },
+
+        "$other": { ".validate": false }
       }
     },
 
@@ -30,15 +43,20 @@
       ".read": true,
       "totalDeaths": {
         ".write": true,
-        ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 1 : newData.val() === data.val() + 1)"
-      }
+        ".validate": "newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1))"
+      },
+      "highestLevel": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 9999 && (!data.exists() || newData.val() >= data.val())"
+      },
+      "$other": { ".validate": false }
     },
 
     "online": {
       ".read": true,
-      "$session": {
+      "$id": {
         ".write": true,
-        ".validate": "newData.val() === true && $session.length <= 40"
+        ".validate": "newData.val() == true"
       }
     }
   }
