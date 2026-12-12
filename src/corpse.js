@@ -48,43 +48,63 @@ function writeJSON(key, value) {
     }
 }
 
+// Çevrimdışı yedek de bölüm bölüm çalışır (network.js ile aynı imzalar: level son parametre).
+// Eski kayıtlarda bölüm yok: onlar 1. bölüm sayılır.
 function createLocalNetwork() {
+    const lvl = n => Math.max(1, Math.floor(Number(n) || 1));
+    const levelOf = d => lvl(d.level);
     const deaths = readJSON(LOCAL_DEATHS, []);
-    let maxX = readJSON(LOCAL_PROGRESS, 0);
-    const deathListeners = [];
-    const progressListeners = [];
-    const statsListeners = [];
-    const stats = () => ({ totalDeaths: deaths.length, online: 1 });
+    const saved = readJSON(LOCAL_PROGRESS, {});
+    const maxX = typeof saved === 'number' ? { 1: saved } : (saved ?? {});
+    const deathListeners = new Set();
+    const progressListeners = new Set();
+    const statsListeners = new Set();
+    const listen = (set, cb, level) => {
+        const entry = { cb, level: lvl(level) };
+        set.add(entry);
+        return [entry, () => set.delete(entry)];
+    };
+    const stats = level => ({
+        totalDeaths: deaths.length,
+        levelDeaths: deaths.filter(d => levelOf(d) === level).length,
+        online: 1,
+        highestLevel: 0
+    });
 
     return {
         offline: true,
         initNetwork() {},
         saveDeath(death) {
-            const record = { ...death, t: Date.now() };
+            const record = { ...death, level: lvl(death.level), t: Date.now() };
             deaths.push(record);
             if (deaths.length > 2000) deaths.splice(0, deaths.length - 2000);
             writeJSON(LOCAL_DEATHS, deaths);
-            deathListeners.forEach(cb => cb(record));
-            statsListeners.forEach(cb => cb(stats()));
+            deathListeners.forEach(e => { if (e.level === record.level) e.cb(record); });
+            statsListeners.forEach(e => e.cb(stats(e.level)));
         },
-        onDeath(cb) {
-            deathListeners.push(cb);
-            deaths.forEach(d => cb(d));
+        onDeath(cb, level = 1) {
+            const [entry, off] = listen(deathListeners, cb, level);
+            deaths.filter(d => levelOf(d) === entry.level).forEach(d => cb(d));
+            return off;
         },
-        reportProgress(x) {
-            if (x <= maxX) return;
-            maxX = x;
+        reportProgress(x, level = 1) {
+            const l = lvl(level);
+            if (x <= (maxX[l] ?? 0)) return;
+            maxX[l] = x;
             writeJSON(LOCAL_PROGRESS, maxX);
-            progressListeners.forEach(cb => cb(maxX));
+            progressListeners.forEach(e => { if (e.level === l) e.cb(x); });
         },
-        onProgress(cb) {
-            progressListeners.push(cb);
-            cb(maxX);
+        onProgress(cb, level = 1) {
+            const [entry, off] = listen(progressListeners, cb, level);
+            cb(maxX[entry.level] ?? 0);
+            return off;
         },
-        onStats(cb) {
-            statsListeners.push(cb);
-            cb(stats());
-        }
+        onStats(cb, level = 1) {
+            const [entry, off] = listen(statsListeners, cb, level);
+            cb(stats(entry.level));
+            return off;
+        },
+        reportLevelComplete() {}
     };
 }
 
