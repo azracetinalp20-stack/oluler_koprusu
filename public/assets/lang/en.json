@@ -37,5 +37,7 @@
     "died_fall": "FELL INTO THE ABYSS",
     "cardDeaths": "{n} DEATHS",
     "lastWord": "LAST WORDS",
-    "editCharacter": "EDIT CHARACTER"
+    "editCharacter": "EDIT CHARACTER",
+    "carriedBy": "CARRIED BY ({n}):",
+    "carriedNone": "YOU PAVED YOUR OWN WAY."
 }

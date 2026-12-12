@@ -37,7 +37,7 @@ export const SWIM = {
     maxSink: 70,
     paddleVelocity: 230,
     paddleCooldownMs: 260,
-    drownMs: 1600           // suda bu kadar kalınca boğulur
+    drownMs: 3200           // suda bu kadar kalınca boğulur (HUD'daki can barı bunu gösterir)
 };
 
 // Doku ve animasyonlar character.js'te karakterin görünümünden üretilir

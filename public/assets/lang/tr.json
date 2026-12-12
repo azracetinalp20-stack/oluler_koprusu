@@ -37,5 +37,7 @@
     "died_fall": "UÇURUMA DÜŞTÜ",
     "cardDeaths": "{n} ÖLÜM",
     "lastWord": "SON SÖZÜN",
-    "editCharacter": "KARAKTERİ DÜZENLE"
+    "editCharacter": "KARAKTERİ DÜZENLE",
+    "carriedBy": "SENİ TAŞIYANLAR ({n} KİŞİ):",
+    "carriedNone": "KENDİ YOLUNU KENDİN AÇTIN."
 }

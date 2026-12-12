@@ -51,8 +51,104 @@ function ensureDotTexture(scene) {
 
 const SMOKE_FRAMES = ['0', '1', '2', '3'];
 
+// Baloncuk: şeffaf mavi iç, beyaz kenar, küçük parlama
+function ensureBubbleTexture(scene) {
+    if (scene.textures.exists('bubble')) return;
+    const tex = scene.textures.createCanvas('bubble', 32, 32);
+    const ctx = tex.getContext();
+    ctx.fillStyle = 'rgba(160, 220, 255, 0.18)';
+    ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(230, 248, 255, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.beginPath(); ctx.arc(11, 10, 3, 0, Math.PI * 2); ctx.fill();
+    tex.refresh();
+    tex.setFilter(LINEAR);
+}
+
+// Dikende ölüm: piksel tarzı kan sıçraması, yere düşen damlalar ve birkaç saniyelik lekeler
+function spikeBlood(scene, x, y) {
+    ensureDotTexture(scene);
+
+    // Kısa kırmızı parlama
+    const flash = scene.add.image(x, y, 'soft-dot')
+        .setTint(0xff2a2a).setBlendMode('ADD').setScale(3).setAlpha(0.7).setDepth(60);
+    scene.tweens.add({ targets: flash, alpha: 0, scale: 5, duration: 300, onComplete: () => flash.destroy() });
+
+    // Yukarı fışkırıp yerçekimiyle düşen damlalar
+    const spray = scene.add.particles(x, y - 4, 'soft-dot', {
+        emitting: false,
+        speed: { min: 90, max: 260 }, angle: { min: 200, max: 340 },
+        scale: { start: 0.14, end: 0.06 }, alpha: { start: 1, end: 0.6 },
+        tint: [0xb3121f, 0x8a0d18, 0xd41f2c, 0x5e0810],
+        gravityY: 900, lifespan: { min: 500, max: 900 }
+    }).setDepth(57);
+    spray.explode(36);
+
+    // Hafif bir toz bulutu (dikenlerin arasından)
+    ensureSmokeTexture(scene);
+    const dust = scene.add.particles(x, y, 'smoke', {
+        frame: SMOKE_FRAMES, emitting: false,
+        speed: { min: 10, max: 50 }, angle: { min: 200, max: 340 },
+        scale: { start: 0.3, end: 0.9 }, alpha: { start: 0.35, end: 0 },
+        tint: [0x5f5a55, 0x77716a], lifespan: { min: 700, max: 1100 }
+    }).setDepth(54);
+    dust.explode(6);
+
+    // Yerde kalan küçük kan lekeleri: birkaç saniye sonra solar
+    const g = scene.add.graphics().setDepth(4);
+    for (let i = 0; i < 6; i++) {
+        const sx = x + Phaser.Math.Between(-22, 22);
+        const w = Phaser.Math.Between(3, 7);
+        g.fillStyle(i % 2 ? 0x8a0d18 : 0xb3121f, 0.9);
+        g.fillRect(Math.round(sx), Math.round(y + 10 + Phaser.Math.Between(0, 4)), w, 2);
+    }
+    scene.tweens.add({ targets: g, alpha: 0, delay: 2500, duration: 1500, onComplete: () => g.destroy() });
+
+    scene.time.delayedCall(2000, () => [spray, dust].forEach(e => e.destroy()));
+}
+
+// Suda ölüm: duman yerine yükselen baloncuklar ve sıçrayan su damlaları
+function drownBubbles(scene, x, y) {
+    ensureBubbleTexture(scene);
+    ensureDotTexture(scene);
+
+    // Önce bir kerede büyük bir baloncuk kümesi
+    const burst = scene.add.particles(x, y, 'bubble', {
+        emitting: false,
+        speedX: { min: -50, max: 50 }, speedY: { min: -140, max: -50 },
+        scale: { min: 0.2, max: 0.55 }, alpha: { start: 1, end: 0 },
+        accelerationY: -60, lifespan: { min: 900, max: 1600 }
+    }).setDepth(56);
+    burst.explode(14);
+
+    // Sonra bir süre yukarı süzülen küçük baloncuklar (sağa sola salınarak)
+    const stream = scene.add.particles(x, y, 'bubble', {
+        x: { min: -10, max: 10 },
+        speedX: { min: -18, max: 18 }, speedY: { min: -70, max: -35 },
+        scale: { start: 0.12, end: 0.3 }, alpha: { start: 0.9, end: 0 },
+        lifespan: { min: 1400, max: 2400 }, frequency: 70, quantity: 1
+    }).setDepth(56);
+    scene.time.delayedCall(1300, () => stream.stop());
+
+    // Sıçrayan su damlaları
+    const splash = scene.add.particles(x, y - 6, 'soft-dot', {
+        emitting: false,
+        speed: { min: 80, max: 200 }, angle: { min: 220, max: 320 },
+        scale: { start: 0.1, end: 0 }, alpha: { start: 1, end: 0 },
+        tint: [0xbfe9ff, 0x7fc4ff, 0xffffff], gravityY: 500,
+        lifespan: { min: 500, max: 900 }
+    }).setDepth(57);
+    splash.explode(20);
+
+    scene.time.delayedCall(4000, () => [burst, stream, splash].forEach(e => e.destroy()));
+}
+
 // ---------- ÖLÜM EFEKTİ ----------
 export function deathSmoke(scene, x, y, type = 'spike') {
+    if (type === 'water') return drownBubbles(scene, x, y);   // suda: duman yerine baloncuk
+    if (type === 'spike') return spikeBlood(scene, x, y);     // dikende: kan sıçraması
     ensureSmokeTexture(scene);
     ensureDotTexture(scene);
     const emitters = [];
@@ -105,6 +201,85 @@ export function installDeathEffects(scene) {
     };
     scene.game.events.on('player-died', onDeath);
     scene.events.once('shutdown', () => scene.game.events.off('player-died', onDeath));
+
+    installMovementDust(scene);
+    installCarriers(scene);
+}
+
+// ---------- HAREKET TOZU: koşarken ayaklardan, yere inerken iki yana, zıplarken püf
+function installMovementDust(scene) {
+    ensureDotTexture(scene);
+    const dust = scene.add.particles(0, 0, 'soft-dot', {
+        emitting: false,
+        speedX: { min: -40, max: 40 }, speedY: { min: -50, max: -10 },
+        scale: { start: 0.09, end: 0.02 }, alpha: { start: 0.55, end: 0 },
+        tint: [0xc8b8a0, 0xa08c74, 0xe8dcc8],
+        gravityY: 60, lifespan: { min: 300, max: 550 }
+    }).setDepth(9);
+
+    let wasOnGround = true, lastFallSpeed = 0, nextStep = 0;
+    const onGround = b => b.blocked.down || b.touching.down;
+
+    const onUpdate = time => {
+        const p = scene.player;
+        if (!p?.body || p.dead || p.inWater) return;
+        const b = p.body;
+        const grounded = onGround(b);
+        // Yere iniş: hızlı düşüyorduysa iki yana toz bulutu
+        if (grounded && !wasOnGround && lastFallSpeed > 260) {
+            dust.explode(Math.min(14, Math.round(lastFallSpeed / 40)), p.x, b.bottom);
+        }
+        // Koşarken adım tozu
+        if (grounded && Math.abs(b.velocity.x) > 120 && time > nextStep) {
+            nextStep = time + 90;
+            dust.explode(1, p.x - Math.sign(b.velocity.x) * 6, b.bottom);
+        }
+        if (!grounded) lastFallSpeed = Math.max(0, b.velocity.y);
+        wasOnGround = grounded;
+    };
+    const onJump = ({ x, y } = {}) => dust.explode(6, x, y);
+
+    scene.events.on('update', onUpdate);
+    scene.game.events.on('player-jump', onJump);
+    scene.events.once('shutdown', () => {
+        scene.events.off('update', onUpdate);
+        scene.game.events.off('player-jump', onJump);
+    });
+}
+
+// ---------- SENİ TAŞIYANLAR: başkasının cesedine basınca "🙏 İSİM", bölüm sonunda liste
+function installCarriers(scene) {
+    const T = 32;
+    const carriers = [];               // bu bölümde üstüne basılan cesetlerin sahipleri
+    const thanked = new Set();         // aynı cesede ikinci kez teşekkür yok
+    scene.registry.set('carriers', carriers);
+    const me = () => [...String(scene.registry.get('playerName') ?? '')].slice(0, 3).join('').toUpperCase();
+
+    const onUpdate = () => {
+        const p = scene.player;
+        const cells = scene.corpses?.cells;
+        if (!p?.body || p.dead || !cells) return;
+        const b = p.body;
+        if (!(b.blocked.down || b.touching.down)) return;
+        const col = Math.floor(p.x / T), row = Math.floor((b.bottom + 2) / T);
+        const corpse = cells.get(`${col},${row}`);
+        if (!corpse || corpse.isMine || thanked.has(corpse)) return;
+        thanked.add(corpse);
+        const name = corpse.labels?.[0]?.text;
+        if (!name || name === me()) return;
+        if (!carriers.includes(name)) carriers.push(name);
+
+        // Cesedin üstünde kısa bir teşekkür
+        const label = scene.add.text(corpse.x, corpse.y - 26, `🙏 ${name}`, {
+            fontFamily: '"Press Start 2P", monospace', fontSize: '8px', color: '#ffd27a',
+            stroke: '#1c0d12', strokeThickness: 3, padding: { top: 2, bottom: 2 }
+        }).setOrigin(0.5).setDepth(20);
+        scene.tweens.add({ targets: label, y: label.y - 18, alpha: 0, duration: 1200, onComplete: () => label.destroy() });
+        corpse.setTintFill?.(0xffe6a0);
+        scene.time.delayedCall(120, () => corpse.clearTint?.());
+    };
+    scene.events.on('update', onUpdate);
+    scene.events.once('shutdown', () => scene.events.off('update', onUpdate));
 }
 
 // ---------- ATMOSFER ----------
