@@ -50,8 +50,10 @@ export default class LevelSelectScene extends Phaser.Scene {
         this.input.keyboard?.on('keydown-RIGHT', () => this.changePage(1));
         this.input.keyboard?.on('keydown-ENTER', () => this.play(getUnlocked()));
         this.input.keyboard?.on('keydown-C', () => this.editCharacter());
+        this.input.keyboard?.on('keydown-H', () => this.openTutorial());
 
         this.addCharacterButton();
+        this.addTutorialButton();
 
         // Telefonda sola/sağa kaydırarak sayfa değiştirme
         this.input.on('pointerup', p => {
@@ -190,6 +192,35 @@ export default class LevelSelectScene extends Phaser.Scene {
         btn.on('pointerover', () => btn.setScale(1.06));
         btn.on('pointerout', () => btn.setScale(1));
         btn.on('pointerdown', () => this.editCharacter());
+    }
+
+    // Sol üst: "? NASIL OYNANIR" — tutorial'ı tekrar açar
+    addTutorialButton() {
+        if (!this.scene.get('Tutorial')) return;
+        const x = 112, y = 60, w = 176, h = 64;
+        const btn = this.add.container(x, y);
+        const g = this.add.graphics();
+        g.fillStyle(0x2a1c12, 0.92).fillRoundedRect(-w / 2, -h / 2, w, h, 10);
+        g.lineStyle(3, 0xff8a3d, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
+        btn.add(g);
+        btn.add(this.add.text(-w / 2 + 30, 0, '?', {
+            fontFamily: FONT, fontSize: '26px', color: '#ffd27a', stroke: '#1c0d12', strokeThickness: 5
+        }).setOrigin(0.5));
+        btn.add(this.add.text(18, 0, t('tutButton'), {
+            fontFamily: FONT, fontSize: '9px', color: '#fff1d6', align: 'center', lineSpacing: 6,
+            stroke: '#1c0d12', strokeThickness: 4
+        }).setOrigin(0.5));
+        btn.setSize(w, h).setInteractive({ useHandCursor: true });
+        btn.on('pointerover', () => btn.setScale(1.06));
+        btn.on('pointerout', () => btn.setScale(1));
+        btn.on('pointerdown', () => this.openTutorial());
+    }
+
+    openTutorial() {
+        if (this.leaving || !this.scene.get('Tutorial')) return;
+        this.leaving = true;
+        playSfx('coin');
+        this.scene.start('Tutorial', { next: 'LevelSelect' });
     }
 
     editCharacter() {

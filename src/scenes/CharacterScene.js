@@ -264,6 +264,13 @@ export default class CharacterScene extends Phaser.Scene {
         saveLook(look);
         this.cameras.main.flash(250, 255, 230, 200);
         // Bölüm seçim ekranı varsa önce oraya git (arayüz: LevelSelectScene.js)
-        this.time.delayedCall(300, () => this.scene.start(this.scene.get('LevelSelect') ? 'LevelSelect' : 'Game'));
+        const next = this.scene.get('LevelSelect') ? 'LevelSelect' : 'Game';
+        // İlk kez oynayana önce kısa tutorial (arayüz: TutorialScene.js)
+        let seen = false;
+        try { seen = localStorage.getItem('olk-tutorial') === '1'; } catch (e) { }
+        this.time.delayedCall(300, () => {
+            if (!seen && this.scene.get('Tutorial')) this.scene.start('Tutorial', { next });
+            else this.scene.start(next);
+        });
     }
 }
