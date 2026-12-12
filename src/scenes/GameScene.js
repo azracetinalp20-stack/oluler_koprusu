@@ -902,7 +902,8 @@ export default class GameScene extends Phaser.Scene {
         this.trackProgress(this.time.now, true);
         this.game.events.emit('level-complete', { x: this.player.x, y: this.player.y, deaths: this.sessionDeaths });
 
-        // Geçici bitiş ekranı: Azra'nın sahnesi gelince kaldırılabilir.
+        // Bölüm bitti ekranını HUD açar (arayüz: LevelClearScene). O sahne yoksa eski yedek ekran.
+        if (this.scene.get('LevelClear')) return;
         this.finishText = this.add.text(480, 230, 'LEVEL CLEAR', {
             fontFamily: '"Press Start 2P"', fontSize: '36px', color: '#39ff14',
             stroke: '#0d0221', strokeThickness: 6

@@ -11,7 +11,7 @@ const H = 17;          // harita yüksekliği (kare)
 const GROUND = 13;     // zeminin üst satırı
 
 // level1.json'daki tileset ile aynı numaralar (gid = id + 1)
-const G = { TOP: 1, DIRT: 2, BRICK: 3, SPIKE: 4, LAVA_TOP: 5, LAVA_DEEP: 6, WATER_TOP: 7, WATER_DEEP: 8, PIT: 9 };
+const G = { TOP: 1, DIRT: 2, BRICK: 3, SPIKE: 4, LAVA_TOP: 5, LAVA_DEEP: 6, WATER_TOP: 7, WATER_DEEP: 8, PIT: 9, CRUMBLE: 10 };
 
 const TILESET = {
   columns: 8, firstgid: 1, image: '../sprites/tiles.png', imageheight: 64, imagewidth: 256,
@@ -25,7 +25,8 @@ const TILESET = {
     { id: 5, properties: [{ name: 'hazard', type: 'string', value: 'lava' }] },
     { id: 6, properties: [{ name: 'hazard', type: 'string', value: 'water' }] },
     { id: 7, properties: [{ name: 'hazard', type: 'string', value: 'water' }] },
-    { id: 8, properties: [{ name: 'hazard', type: 'string', value: 'fall' }] }
+    { id: 8, properties: [{ name: 'hazard', type: 'string', value: 'fall' }] },
+    { id: 9, properties: [{ name: 'crumble', type: 'bool', value: true }, { name: 'solid', type: 'bool', value: true }] }
   ]
 };
 
@@ -83,9 +84,25 @@ export function generateLevel(n) {
   let first = true;
   const end = W - 18;  // bitiş öncesi güvenli alan
 
+  // Özel parçalar (zıplatan kristalli duvar, sarkıtlı tavan) kendi zarıyla seçilir.
+  const extra = makeRng(n * 7919 + 5);
+  const specials = [];
+  let lastHigh = -100;   // üstüne çıkılabilen en son yüksek yer (platform, duvar)
+  const cpGap = Math.round(lerp(40, 65, d));   // kayıt noktaları arası (kare): zorlaştıkça seyrekleşir
+  let lastCp = 4;
+
   while (x < end) {
     // Güvenli zemin: zorlaştıkça kısalır
     x += Math.max(2, irand(lerp(7, 2, d), lerp(11, 5, d)));
+
+    // Kayıt noktası zamanı geldiyse onun için güvenli yer ayır; yoksa ara sıra özel bir parça
+    const sp = x - lastCp >= cpGap ? { type: 'checkpoint', len: 3 } : pickSpecial(n, d, extra);
+    if (sp && x + sp.len + 2 < end) {
+      if (sp.type === 'checkpoint') lastCp = x + 1;
+      specials.push({ type: sp.type, x, len: sp.len });
+      x += sp.len + 2;
+      if (sp.type === 'wall') lastHigh = x - 6;   // duvarın son sütunu (x parçanın sonuna ilerledi)
+    }
 
     // Engel uzunluğu: zorlaştıkça uzar (uzunlar ancak cesetlerle geçilir)
     let len = first ? irand(2, 3) : irand(lerp(2, 5, d), lerp(9, 20, d));
@@ -95,24 +112,31 @@ export function generateLevel(n) {
     const type = pool[Math.floor(rng() * pool.length)];
     placeHazard(x, len, type);
 
-    if (n >= 3 && len >= 4 && chance(lerp(0.15, 0.6, d))) {
+    const lowCeiling = n >= 3 && len >= 4 && chance(lerp(0.15, 0.6, d));
+    // Yüksek bir yerin (platform, duvar) 8 kare yakınına alçak tavan gelmez: oradan tavanın üstüne atlanıp tehlike aşılırdı.
+    if (lowCeiling && x - 2 - lastHigh > 8) {
       // Alçak tavan: üstünden atlanamaz, ancak cesetlerin üstünden geçilir
       bricks(x - 2, x + len + 1, 8, 10);
     } else if (len >= 6 && chance(lerp(0.85, 0.15, d))) {
       // Yardımcı yüzen platformlar: ilk bölümlerde bol, sonra azalır
-      for (let px = x + 1; px < x + len - 2; px += irand(5, 7)) bricks(px, px + 2, 10, 10);
+      for (let px = x + 1; px < x + len - 2; px += irand(5, 7)) { bricks(px, px + 2, 10, 10); lastHigh = px + 2; }
     }
 
     x += len;
   }
 
+  // Bizim engeller, kayıt noktaları ve süsler (sunakskn)
+  const goalCol = W - 8;
+  const props = addProps(n, d, data, W, end, goalCol, specials, extra);
+
   // Ara sıra süs olarak yüzen tuğlalar (güvenli zeminin üstünde)
   for (let i = 0; i < W / 40; i++) {
     const px = irand(14, W - 24);
-    if (data[GROUND * W + px] === G.TOP && data[10 * W + px] === 0 && chance(0.5)) bricks(px, px + 2, 9, 9);
+    if (data[GROUND * W + px] === G.TOP && data[10 * W + px] === 0 && chance(0.5) && !props.isReserved(px, px + 2)) {
+      bricks(px, px + 2, 9, 9);
+    }
   }
 
-  const goalCol = W - 8;
   return {
     compressionlevel: -1, height: H, width: W, infinite: false,
     nextlayerid: 3, nextobjectid: 3, orientation: 'orthogonal', renderorder: 'right-down',
@@ -124,11 +148,129 @@ export function generateLevel(n) {
         draworder: 'topdown', id: 2, name: 'objects', opacity: 1, type: 'objectgroup', visible: true, x: 0, y: 0,
         objects: [
           { id: 1, name: 'spawn', type: '', point: true, x: 144, y: GROUND * T, width: 0, height: 0, rotation: 0, visible: true },
-          { id: 2, name: 'goal', type: '', x: goalCol * T, y: 9 * T, width: 64, height: 128, rotation: 0, visible: true }
+          { id: 2, name: 'goal', type: '', x: goalCol * T, y: 9 * T, width: 64, height: 128, rotation: 0, visible: true },
+          ...props.objects
         ]
-      }
+      },
+      { draworder: 'topdown', id: 3, name: 'decor', opacity: 1, type: 'objectgroup', visible: true, x: 0, y: 0, objects: props.decor }
     ]
   };
+}
+
+// ---------------------------------------------------------------- engeller ve süsler (oyun: sunakskn)
+// Hepsi 1. bölümdeki parçaların aynısı; GameScene onları "objects" ve "decor" katmanlarından kurar.
+//   checkpoint  kayıt noktası: ölünce buradan devam
+//   bouncer     zıplatan kristal: normal zıplamayla aşılamayan duvarın önünde
+//   stalactite  sarkıt: altından geçerken düşer, öldürmez ama iter
+//   gid 10      çöken taş: tehlikenin üstündeki yardımcı platformlar zorlaştıkça çöken taşa döner
+
+const WALL_ROWS = 5;   // duvar 5 kare (160 px); normal zıplama ~117 px, zıplatan kristal ~250 px
+
+// Temaya uyan süsler ve atlastaki genişlikleri (kare)
+const DECOR_WIDTH = {
+  'boulder': 3, 'rocks-big': 4, 'rocks-glow': 4, 'crystals-blue': 3, 'crystal-nest': 3,
+  'pillar-orange': 2, 'crystal-pink': 2, 'crystal-frost': 2, 'crystal-orange': 2, 'gem-orange': 2, 'crystal-blue': 1
+};
+const DECOR_SETS = {
+  sunset: ['crystal-orange', 'crystal-pink', 'boulder', 'pillar-orange', 'gem-orange'],
+  night: ['crystal-blue', 'crystals-blue', 'crystal-frost', 'crystal-nest', 'boulder'],
+  ice: ['crystal-frost', 'crystals-blue', 'crystal-blue', 'crystal-nest', 'boulder'],
+  inferno: ['rocks-glow', 'rocks-big', 'crystal-orange', 'gem-orange', 'pillar-orange'],
+  swamp: ['boulder', 'crystal-nest', 'crystals-blue', 'crystal-frost'],
+  bloodmoon: ['crystal-pink', 'rocks-glow', 'pillar-orange', 'boulder', 'gem-orange']
+};
+
+/** Döngünün her adımında: özel parça gelsin mi? (zorlaştıkça sıklaşır) */
+function pickSpecial(n, d, rng) {
+  const r = rng();
+  const wall = lerp(0.1, 0.16, d);
+  const stal = n >= 3 ? lerp(0.1, 0.28, d) : 0;
+  if (r < wall) return { type: 'wall', len: 10 };
+  if (r < wall + stal) return { type: 'stalactites', len: 4 + Math.floor(rng() * 3) };
+  return null;
+}
+
+function addProps(n, d, data, W, end, goalCol, specials, rng) {
+  const at = (x, y) => data[y * W + x];
+  const put = (x, y, g) => { data[y * W + x] = g; };
+  const irand = (a, b) => Math.floor(a + rng() * (b - a + 1));
+  const cx = col => col * T + T / 2;
+  const groundY = GROUND * T;
+
+  const reserved = new Uint8Array(W);
+  const reserve = (a, b) => { for (let x = Math.max(0, a); x <= Math.min(W - 1, b); x++) reserved[x] = 1; };
+  const isReserved = (a, b) => { for (let x = Math.max(0, a); x <= Math.min(W - 1, b); x++) if (reserved[x]) return true; return false; };
+
+  const objects = [];
+  const decor = [];
+  let id = 10;
+  const obj = (name, x, y) => objects.push({ id: id++, name, type: '', point: true, x, y, width: 0, height: 0, rotation: 0, visible: true });
+  const dec = (name, x, y = groundY + 1) => decor.push({ id: id++, name, type: '', point: true, x, y, width: 0, height: 0, rotation: 0, visible: true });
+
+  // 1) Özel parçalar
+  for (const s of specials) {
+    reserve(s.x - 1, s.x + s.len);
+    if (s.type === 'checkpoint') {
+      obj('checkpoint', cx(s.x + 1), groundY);
+    } else if (s.type === 'wall') {
+      // kristal . . . duvar duvar . . .   (iniş için duvarın arkasında 3 kare)
+      const bx = s.x + 1;
+      const wx = bx + 4;
+      for (let y = GROUND - WALL_ROWS; y < GROUND; y++) { put(wx, y, G.BRICK); put(wx + 1, y, G.BRICK); }
+      obj('bouncer', cx(bx), groundY);
+    } else {
+      // Tavandan sarkan kaya parçası ve altında 1-2 sarkıt
+      for (let x = s.x; x < s.x + s.len; x++) { put(x, 0, G.BRICK); put(x, 1, G.BRICK); }
+      const count = s.len >= 5 && d > 0.4 ? 2 : 1;
+      const cols = count === 1 ? [s.x + Math.floor(s.len / 2)] : [s.x + 1, s.x + s.len - 2];
+      for (const c of cols) obj('stalactite', cx(c), 2 * T);
+    }
+  }
+
+  // 2) Tehlikenin üstündeki yardımcı platformlar: zorlaştıkça çöken taşa döner
+  const crumbleChance = lerp(0.35, 0.8, d);
+  for (let x = 0; x < W; x++) {
+    const isPlatform = c => c < W && at(c, 10) === G.BRICK && at(c, 9) === 0 && at(c, 8) === 0;
+    if (!isPlatform(x)) continue;
+    let b = x;
+    while (isPlatform(b + 1)) b++;
+    if (rng() < crumbleChance) for (let c = x; c <= b; c++) put(c, 10, G.CRUMBLE);
+    x = b;
+  }
+
+  // 3) Süsler: üstü açık güvenli zemine
+  const clear = x => at(x, GROUND) === G.TOP && [8, 9, 10, 11, 12].every(y => at(x, y) === 0);
+  const runs = [];
+  for (let x = 12; x < end; x++) {
+    if (!clear(x) || reserved[x]) continue;
+    let b = x;
+    while (b + 1 < end && clear(b + 1) && !reserved[b + 1]) b++;
+    runs.push([x, b]);
+    x = b;
+  }
+
+  const decorSet = DECOR_SETS[getTheme(n).id] ?? Object.keys(DECOR_WIDTH);
+  for (const [a, b] of runs) {
+    // Süsler: her 6-9 karede bir, yer varsa
+    for (let x = a; x <= b;) {
+      const name = decorSet[Math.floor(rng() * decorSet.length)];
+      const w = DECOR_WIDTH[name] ?? 2;
+      if (x + w - 1 > b) break;
+      if (!isReserved(x, x + w - 1) && rng() < 0.55) {
+        dec(name, x * T + (w * T) / 2);
+        reserve(x, x + w - 1);
+      }
+      x += w + irand(4, 7);
+    }
+  }
+
+  // 4) Başlangıç ve bitiş
+  dec(decorSet[0], 2 * T);
+  dec('altar', goalCol * T + T);
+  reserve(goalCol - 3, goalCol + 4);
+  if (goalCol + 6 < W) dec(decorSet[decorSet.length - 1], (goalCol + 6) * T);
+
+  return { objects, decor, isReserved };
 }
 
 // ---------------------------------------------------------------- temalı zemin karoları
@@ -193,6 +335,16 @@ function drawTiles(ctx, th) {
   for (let i = 0; i < 5; i++) px(x + (i * 13) % 30, y + (i * 11) % 30, 4, 1, '#2a6ad0');
 
   // 8: uçurum: boş bırakılır, arka plan görünür
+
+  // 9: çöken taş: çatlak tuğla, köşeleri kırık (üstüne basınca düşer)
+  [x, y] = at(9);
+  px(x + 2, y, T - 4, T, th.brick.body);
+  px(x, y + 2, T, T - 6, th.brick.body);
+  px(x + 2, y, T - 4, 2, th.ground.topLight);
+  const crack = [[15, 2], [14, 6], [16, 10], [13, 14], [15, 18], [17, 22], [8, 12], [10, 13], [22, 9], [24, 8], [20, 24], [11, 25]];
+  for (const [cx, cy] of crack) px(x + cx, y + cy, 2, 4, th.brick.mortar);
+  px(x + 4, y + T - 4, 6, 2, th.brick.mortar);
+  px(x + 20, y + T - 6, 8, 2, th.brick.mortar);
 }
 
 // Bizim çizdiğimiz karolar varsa kaldır; GameScene tiles.png'yi yeniden yükler
