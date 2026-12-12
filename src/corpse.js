@@ -4,19 +4,15 @@ import { corpseTexture } from './fx/corpseArt.js';
 export const TILE = 32;
 export const DEATH_TYPES = ['lava', 'spike', 'water', 'fall'];
 
-// Ölüm türü -> ceset görseli. Uçurumdan düşen de sabit platform olur.
+// Ölüm türü -> yedek ceset görseli (ensureCorpseTextures çizer). Asıl görünüm
+// fx/corpseArt.js'teki heykellerdir; bunlar yalnızca o çizilemezse kullanılır.
+// Uçurumdan düşen de sabit platform olur.
 export const CORPSE_TEXTURE = {
     spike: 'corpse-spike',
     fall: 'corpse-spike',
     lava: 'corpse-lava',
     water: 'corpse-water'
 };
-
-export const CORPSE_FILES = [
-    ['corpse-spike', 'assets/sprites/corpse_spike.png'],
-    ['corpse-lava', 'assets/sprites/corpse_lava.png'],
-    ['corpse-water', 'assets/sprites/corpse_water.png']
-];
 
 // ---------------------------------------------------------------------------
 // Ağ bağlantısı
