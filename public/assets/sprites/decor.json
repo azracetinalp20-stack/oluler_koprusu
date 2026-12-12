@@ -1,0 +1,354 @@
+{
+ "frames": {
+  "altar": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 115
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 127,
+    "h": 115
+   },
+   "sourceSize": {
+    "w": 127,
+    "h": 115
+   }
+  },
+  "pedestal-purple": {
+   "frame": {
+    "x": 129,
+    "y": 0,
+    "w": 54,
+    "h": 110
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 54,
+    "h": 110
+   },
+   "sourceSize": {
+    "w": 54,
+    "h": 110
+   }
+  },
+  "pillar-orange": {
+   "frame": {
+    "x": 185,
+    "y": 0,
+    "w": 47,
+    "h": 87
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 47,
+    "h": 87
+   },
+   "sourceSize": {
+    "w": 47,
+    "h": 87
+   }
+  },
+  "stalactite": {
+   "frame": {
+    "x": 234,
+    "y": 0,
+    "w": 20,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 56
+   }
+  },
+  "boulder": {
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 91,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 91,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 91,
+    "h": 48
+   }
+  },
+  "rocks-big": {
+   "frame": {
+    "x": 349,
+    "y": 0,
+    "w": 121,
+    "h": 47
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 121,
+    "h": 47
+   },
+   "sourceSize": {
+    "w": 121,
+    "h": 47
+   }
+  },
+  "crystal-pink": {
+   "frame": {
+    "x": 0,
+    "y": 117,
+    "w": 47,
+    "h": 45
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 47,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 47,
+    "h": 45
+   }
+  },
+  "rocks-glow": {
+   "frame": {
+    "x": 49,
+    "y": 117,
+    "w": 107,
+    "h": 44
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 107,
+    "h": 44
+   },
+   "sourceSize": {
+    "w": 107,
+    "h": 44
+   }
+  },
+  "crystals-blue": {
+   "frame": {
+    "x": 158,
+    "y": 117,
+    "w": 87,
+    "h": 43
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 87,
+    "h": 43
+   },
+   "sourceSize": {
+    "w": 87,
+    "h": 43
+   }
+  },
+  "crystal-frost": {
+   "frame": {
+    "x": 247,
+    "y": 117,
+    "w": 44,
+    "h": 38
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 38
+   },
+   "sourceSize": {
+    "w": 44,
+    "h": 38
+   }
+  },
+  "crystal-orange": {
+   "frame": {
+    "x": 293,
+    "y": 117,
+    "w": 37,
+    "h": 34
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 37,
+    "h": 34
+   },
+   "sourceSize": {
+    "w": 37,
+    "h": 34
+   }
+  },
+  "gem-orange": {
+   "frame": {
+    "x": 332,
+    "y": 117,
+    "w": 40,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 40,
+    "h": 32
+   }
+  },
+  "crystal-nest": {
+   "frame": {
+    "x": 374,
+    "y": 117,
+    "w": 86,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 86,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 86,
+    "h": 32
+   }
+  },
+  "shard-a": {
+   "frame": {
+    "x": 462,
+    "y": 117,
+    "w": 18,
+    "h": 31
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 31
+   },
+   "sourceSize": {
+    "w": 18,
+    "h": 31
+   }
+  },
+  "shard-b": {
+   "frame": {
+    "x": 482,
+    "y": 117,
+    "w": 19,
+    "h": 30
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 19,
+    "h": 30
+   },
+   "sourceSize": {
+    "w": 19,
+    "h": 30
+   }
+  },
+  "crystal-blue": {
+   "frame": {
+    "x": 0,
+    "y": 164,
+    "w": 25,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 25,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 28
+   }
+  },
+  "bouncer": {
+   "frame": {
+    "x": 27,
+    "y": 164,
+    "w": 32,
+    "h": 18
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 18
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 18
+   }
+  }
+ },
+ "meta": {
+  "app": "oluler-koprusu decor.mjs",
+  "image": "decor.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 512,
+   "h": 192
+  },
+  "scale": "1"
+ }
+}

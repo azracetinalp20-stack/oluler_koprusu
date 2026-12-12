@@ -2,7 +2,11 @@ import Phaser from 'phaser';
 import Player from '../player.js';
 import { buildCharacter, loadLook, normalizeLook } from '../character.js';
 import Controls from '../controls.js';
+<<<<<<< HEAD
 import { addAtmosphere, installDeathEffects } from '../fx/effects.js';
+=======
+import { t, getLang } from '../i18n.js';
+>>>>>>> d7aa2402058b942b30e384701ba054bf6d6703aa
 import {
     TILE, CORPSE_FILES, CorpseManager, ensureCorpseTextures,
     net, subscribeDeaths, clearLocalDeaths
@@ -14,12 +18,49 @@ const HAZARD_DEPTH = { spike: 10, lava: 8, fall: 10, water: 6 };
 
 const CAMERA_LOOKAHEAD = 120;
 
+// Zıplatan kristal: ~8 kare yükseğe fırlatır (normal zıplama ~3.5 kare).
+const BOUNCE_VELOCITY = 680;
+// Çöken taş: üstüne basınca sallanır, düşer, bir süre sonra geri gelir.
+const CRUMBLE = { shakeMs: 450, respawnMs: 3000 };
+// Sarkıt: oyuncu yaklaşınca sallanıp düşer. Öldürmez, savurur (uçurumun üstündeysen düşersin).
+const STALACTITE = { triggerX: 80, shakeMs: 350, gravity: 1400, maxSpeed: 900, respawnMs: 4000, knockX: 170, knockY: 320, stunMs: 380 };
+
+// Dil dosyasında (assets/lang/*.json) yoksa bunlar kullanılır.
+const TEXT = {
+    tr: { checkpoint: 'KAYIT NOKTASI' },
+    en: { checkpoint: 'CHECKPOINT' }
+};
+
+// Süs parçalarının ışığı: [renk, ışığın parçadaki yeri x (0-1), y (0-1, üstten), büyüklük]
+const DECOR_GLOW = {
+    'crystal-blue': [0x4fc8ff, 0.5, 0.5, 0.9],
+    'crystals-blue': [0x4fc8ff, 0.5, 0.45, 1.4],
+    'crystal-frost': [0x8fe3ff, 0.5, 0.5, 1.0],
+    'crystal-nest': [0x4fc8ff, 0.6, 0.4, 1.3],
+    'shard-a': [0x8fe3ff, 0.5, 0.5, 0.7],
+    'shard-b': [0x8fe3ff, 0.5, 0.5, 0.7],
+    'crystal-orange': [0xffa040, 0.5, 0.45, 0.9],
+    'gem-orange': [0xff8a30, 0.5, 0.5, 0.9],
+    'pillar-orange': [0xffa040, 0.5, 0.15, 0.9],
+    'rocks-glow': [0xff7a2a, 0.5, 0.8, 1.6],
+    'rocks-big': [0xff7a2a, 0.5, 0.8, 1.8],
+    'crystal-pink': [0xff6aa8, 0.5, 0.35, 1.0],
+    'pedestal-purple': [0xb070ff, 0.5, 0.12, 1.0],
+    altar: [0x7fe6ff, 0.5, 0.42, 2.2]
+};
+
 /**
  * Bölüm haritası (Tiled, assets/levels/<level>.json):
  *   - "level" katmanı: tileset'teki karelerin özellikleri belirler.
  *       solid: true            -> üstünde durulur
  *       hazard: "spike" | "lava" | "water" | "fall" -> öldürür, ölen oraya ceset bırakır
  *   - "objects" katmanı: "spawn" (nokta, ayak hizası) ve "goal" (dikdörtgen).
+ *       "checkpoint" (nokta, ayak hizası): değince ölünce oradan doğulur.
+ *       "bouncer" (nokta, ayak hizası): zıplatan kristal.
+ *       "stalactite" (nokta, sarkıtın tepesi): yaklaşınca düşer.
+ *   - Karo özelliği crumble: true -> çöken taş (üstüne basınca düşer, sonra geri gelir).
+ *   - "decor" katmanı (isteğe bağlı): süs noktaları. Nesnenin adı sprites/decor.json'daki parçanın adı,
+ *       konumu parçanın alt ortası (zemin üstü için y = karenin üstü + 1). Çarpışmaz, sadece görüntü.
  */
 export default class GameScene extends Phaser.Scene {
     constructor() {
@@ -44,6 +85,10 @@ export default class GameScene extends Phaser.Scene {
             if (!this.textures.exists(key)) this.load.image(key, url);
         }
         if (!this.textures.exists('tiles')) this.load.image('tiles', 'assets/sprites/tiles.png');
+        if (!this.textures.exists('cave-bg')) this.load.image('cave-bg', 'assets/sprites/cave_bg.png');
+        if (!this.textures.exists('decor')) {
+            this.load.atlas('decor', 'assets/sprites/decor.png', 'assets/sprites/decor.json');
+        }
         if (!this.cache.tilemap.exists(this.levelKey)) {
             this.load.tilemapTiledJSON(this.levelKey, `assets/levels/${this.levelKey}.json`);
         }
@@ -80,6 +125,7 @@ export default class GameScene extends Phaser.Scene {
                 player.iceUntil = this.time.now + 100;
             }
         });
+        this.setupProps();
 
         this.controls = new Controls(this);
         this.setupCamera();
@@ -117,6 +163,7 @@ export default class GameScene extends Phaser.Scene {
     buildLevel() {
         const map = this.make.tilemap({ key: this.levelKey });
         const tileset = map.addTilesetImage(map.tilesets[0].name, 'tiles');
+        this.tileset = tileset;
         const layerName = map.getLayer('level') ? 'level' : map.layers[0].name;
         this.map = map;
         this.layer = map.createLayer(layerName, tileset, 0, 0);
@@ -136,12 +183,31 @@ export default class GameScene extends Phaser.Scene {
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
         this.physics.world.setBoundsCollision(true, true, true, false);
 
+<<<<<<< HEAD
         // Arka plan bölümün temasından (arayüz: fx/effects.js). Eski mor arka plan: this.drawBackground(map.widthInPixels);
         addAtmosphere(this, 'game', this.registry.get('level') ?? 1);
+=======
+        this.ensureFxTextures();
+        this.drawBackground(map.widthInPixels);
+        this.drawDecor(map);
+        this.addHazardEffects();
+>>>>>>> d7aa2402058b942b30e384701ba054bf6d6703aa
         this.drawGoal();
     }
 
     drawBackground(levelWidth) {
+        if (this.textures.exists('cave-bg')) {
+            // Mağara resmi: 2 kat büyütülmüş piksel sanatı. Bölümün başından sonuna kadar
+            // resmin solundan sağına yavaşça kayar (uzun bölümde daha yavaş).
+            // Hafif koyulaştırma: karakter, zemin ve süsler arka plandan ayrılsın.
+            const bg = this.add.image(0, 0, 'cave-bg').setOrigin(0).setScale(2).setDepth(-10).setTint(0xc4b6c2);
+            const extra = bg.displayWidth - 960;
+            const factor = levelWidth > 960 ? Phaser.Math.Clamp(extra / (levelWidth - 960), 0, 1) : 0;
+            bg.setScrollFactor(factor, 0);
+            return;
+        }
+
+        // Resim yoksa: kodla çizilen geçici gökyüzü ve dağlar.
         const factor = 0.15;
         const width = Math.ceil(960 + (levelWidth - 960) * factor) + 32;
         const key = `bg-${width}`;
@@ -183,8 +249,165 @@ export default class GameScene extends Phaser.Scene {
         this.add.image(0, 0, key).setOrigin(0).setScrollFactor(factor, 0).setDepth(-10);
     }
 
+    /** Işık ve kor dokuları (resim dosyası gerekmez). */
+    ensureFxTextures() {
+        if (!this.textures.exists('glow')) {
+            const tex = this.textures.createCanvas('glow', 64, 64);
+            const ctx = tex.getContext();
+            const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g.addColorStop(0, 'rgba(255,255,255,0.9)');
+            g.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 64, 64);
+            tex.refresh();
+            tex.setFilter(Phaser.Textures.FilterMode.LINEAR);   // pixelArt açıkken de yumuşak
+        }
+        if (!this.textures.exists('heat')) {
+            // Lavın üstündeki sıcak hava: aşağıda yoğun, yukarı doğru kaybolur
+            const tex = this.textures.createCanvas('heat', 8, 64);
+            const ctx = tex.getContext();
+            const g = ctx.createLinearGradient(0, 0, 0, 64);
+            g.addColorStop(0, 'rgba(255,120,40,0)');
+            g.addColorStop(1, 'rgba(255,150,60,0.85)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 8, 64);
+            tex.refresh();
+            tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+        }
+        if (!this.textures.exists('abyss')) {
+            // Uçurum: üstte saydam, aşağı indikçe mağaranın en koyu rengine döner
+            const tex = this.textures.createCanvas('abyss', 8, 64);
+            const ctx = tex.getContext();
+            const g = ctx.createLinearGradient(0, 0, 0, 64);
+            g.addColorStop(0, 'rgba(11,9,20,0.15)');
+            g.addColorStop(0.55, 'rgba(11,9,20,0.9)');
+            g.addColorStop(1, 'rgba(11,9,20,1)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 8, 64);
+            tex.refresh();
+            tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+        }
+        if (!this.textures.exists('ember')) {
+            const tex = this.textures.createCanvas('ember', 2, 2);
+            tex.getContext().fillStyle = '#ffffff';
+            tex.getContext().fillRect(0, 0, 2, 2);
+            tex.refresh();
+        }
+    }
+
+    /** "decor" katmanındaki süsleri koyar; kristaller hafifçe parıldar, havadaki kırıklar süzülür. */
+    drawDecor(map) {
+        this.goalDecor = null;
+        const layer = map.getObjectLayer('decor');
+        if (!layer || !this.textures.exists('decor')) return;
+        const atlas = this.textures.get('decor');
+
+        for (const o of layer.objects) {
+            if (!atlas.has(o.name)) continue;
+            const img = this.add.image(o.x, o.y, 'decor', o.name).setOrigin(0.5, 1).setDepth(-2);
+            const moving = [img];
+
+            const glow = DECOR_GLOW[o.name];
+            if (glow) {
+                const [color, gx, gy, size] = glow;
+                const light = this.add.image(
+                    o.x + (gx - 0.5) * img.width, o.y - (1 - gy) * img.height, 'glow'
+                ).setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(size).setAlpha(0.4).setDepth(-3);
+                moving.push(light);
+                this.tweens.add({
+                    targets: light, alpha: 0.18, scale: size * 0.85,
+                    duration: Phaser.Math.Between(1300, 2200), yoyo: true, repeat: -1,
+                    ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 1000)
+                });
+            }
+            if (o.name.startsWith('shard')) {
+                this.tweens.add({
+                    targets: moving, y: '-=6', duration: 1600, yoyo: true, repeat: -1,
+                    ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 800)
+                });
+            }
+            if (o.name === 'altar') this.goalDecor = img;
+        }
+    }
+
+    /** Lav ve uçurum yüzeylerini yan yana sıralar halinde bulur: [{ hazard, row, start, end }] */
+    hazardRuns() {
+        const runs = [];
+        this.layer.forEachTile(tile => {
+            const hazard = tile.properties?.hazard;
+            if (hazard !== 'lava' && hazard !== 'fall') return;
+            if (this.layer.getTileAt(tile.x, tile.y - 1)?.properties?.hazard === hazard) return;
+            const last = runs[runs.length - 1];
+            if (last && last.hazard === hazard && last.row === tile.y && last.end === tile.x) last.end++;
+            else runs.push({ hazard, row: tile.y, start: tile.x, end: tile.x + 1 });
+        });
+        return runs;
+    }
+
+    /** Lavın üstüne sıcak parıltı ve yükselen korlar; uçurumda aşağı doğru koyulaşan karanlık. */
+    addHazardEffects() {
+        const tilesFromFile = this.textures.get('tiles').source[0]?.image instanceof HTMLImageElement;
+
+        for (const run of this.hazardRuns()) {
+            const x = run.start * TILE;
+            const w = (run.end - run.start) * TILE;
+
+            if (run.hazard === 'fall') {
+                // Karo saydam (sprites/tiles.png): arka plan görünür, aşağı indikçe kararır.
+                if (!tilesFromFile) continue;
+                const top = run.row * TILE;
+                this.add.image(x, top, 'abyss').setOrigin(0)
+                    .setDisplaySize(w, this.map.heightInPixels - top).setDepth(-1);
+                continue;
+            }
+
+            const surface = run.row * TILE + 4;
+
+            const heat = this.add.image(x, surface + 6, 'heat').setOrigin(0, 1)
+                .setDisplaySize(w, 110).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.45).setDepth(-1);
+            this.tweens.add({
+                targets: heat, alpha: 0.25, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
+            });
+
+            // Korlar: turuncu arka planda seçilsin diye açık sarı, koyu kenarsız iri pikseller
+            this.add.particles(0, 0, 'ember', {
+                x: { min: x + 4, max: x + w - 4 },
+                y: surface,
+                speedX: { min: -16, max: 16 },
+                speedY: { min: -90, max: -30 },
+                lifespan: { min: 900, max: 2200 },
+                alpha: { start: 1, end: 0 },
+                scale: { start: 2, end: 1 },
+                tint: [0xfff4c0, 0xffd060, 0xffa040],
+                frequency: Math.max(30, 4500 / w)
+            }).setDepth(7);
+        }
+    }
+
     drawGoal() {
         const r = this.goalRect;
+        if (this.goalDecor) {
+            // Bitiş sunağı (decor katmanındaki "altar"): üstünden mavi ışık zerreleri yükselir.
+            const altar = this.goalDecor;
+            this.add.particles(0, 0, 'ember', {
+                x: { min: altar.x - 22, max: altar.x + 22 },
+                y: { min: altar.y - altar.height * 0.75, max: altar.y - altar.height * 0.3 },
+                speedY: { min: -40, max: -15 },
+                lifespan: { min: 1200, max: 2400 },
+                alpha: { start: 0.9, end: 0 },
+                tint: [0x8fe3ff, 0x4fc8ff, 0xe8fbff],
+                blendMode: 'ADD',
+                frequency: 120
+            }).setDepth(4);
+            const label = this.add.text(altar.x, altar.y - altar.height - 14, 'GOAL', {
+                fontFamily: '"Press Start 2P"', fontSize: '10px', color: '#ffd27a',
+                stroke: '#1a0d10', strokeThickness: 4
+            }).setOrigin(0.5).setDepth(4);
+            this.tweens.add({ targets: label, y: label.y - 4, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+            return;
+        }
+
         const g = this.add.graphics().setDepth(4);
         g.fillStyle(0x39ff14, 0.12);
         g.fillRect(r.x, r.y, r.width, r.height);
@@ -201,7 +424,7 @@ export default class GameScene extends Phaser.Scene {
         if (this.textures.exists('tiles')) return;
         const tex = this.textures.createCanvas('tiles', 256, 64);
         const ctx = tex.context;
-        const colors = ['#ff2bd6', '#1b0b3a', '#2d1b69', '#ff2a6d', '#ff6a00', '#c41e00', '#1f7bff', '#0e33a0', '#07020f'];
+        const colors = ['#ff2bd6', '#1b0b3a', '#2d1b69', '#ff2a6d', '#ff6a00', '#c41e00', '#1f7bff', '#0e33a0', '#07020f', '#5a3d8a'];
         colors.forEach((c, i) => {
             ctx.fillStyle = c;
             ctx.fillRect((i % 8) * 32, Math.floor(i / 8) * 32, 32, 32);
@@ -209,6 +432,289 @@ export default class GameScene extends Phaser.Scene {
         ctx.fillStyle = '#1b0b3a';
         ctx.fillRect(0, 4, 32, 28);
         tex.refresh();
+    }
+
+    // ------------------------------------------------------------------ engeller
+
+    text(key) {
+        const fromFile = t(key);
+        if (fromFile !== key) return fromFile;
+        return (TEXT[getLang()] ?? TEXT.en)[key] ?? key;
+    }
+
+    hasDecor(frame) {
+        return this.textures.exists('decor') && this.textures.get('decor').has(frame);
+    }
+
+    /** Küçük parçacık patlaması (kıvılcım, taş kırıntısı). */
+    burst(x, y, tint, count = 12, speed = 120, gravityY = 300) {
+        const emitter = this.add.particles(x, y, 'ember', {
+            speed: { min: speed * 0.3, max: speed },
+            angle: { min: 0, max: 360 },
+            lifespan: { min: 300, max: 750 },
+            alpha: { start: 1, end: 0 },
+            scale: { start: 2, end: 0.5 },
+            gravityY,
+            tint,
+            emitting: false
+        }).setDepth(8);
+        emitter.explode(count);
+        this.time.delayedCall(900, () => emitter.destroy());
+    }
+
+    setupProps() {
+        const objects = this.map.getObjectLayer('objects')?.objects ?? [];
+        const named = name => objects.filter(o => o.name === name);
+        this.setupCheckpoints(named('checkpoint'));
+        this.setupBouncers(named('bouncer'));
+        this.setupStalactites(named('stalactite'));
+        this.setupCrumbles();
+    }
+
+    // ---- kayıt noktası
+
+    setupCheckpoints(list) {
+        this.respawnPoint = null;
+        this.checkpoints = list.sort((a, b) => a.x - b.x).map(o => {
+            const sprite = this.hasDecor('pedestal-purple')
+                ? this.add.image(o.x, o.y + 1, 'decor', 'pedestal-purple').setOrigin(0.5, 1)
+                : this.add.rectangle(o.x, o.y, 14, 56, 0x6b5bd6).setOrigin(0.5, 1);
+            sprite.setDepth(-2);
+            const cp = { x: o.x, y: o.y, sprite, active: false, light: null };
+            this.dimCheckpoint(cp);
+            return cp;
+        });
+    }
+
+    dimCheckpoint(cp) {
+        cp.active = false;
+        if (cp.sprite.setTint) cp.sprite.setTint(0x5d5468);
+        else cp.sprite.setAlpha(0.4);
+        if (cp.light) {
+            this.tweens.killTweensOf(cp.light);
+            cp.light.destroy();
+            cp.light = null;
+        }
+    }
+
+    resetCheckpoints() {
+        this.respawnPoint = null;
+        this.checkpoints?.forEach(cp => this.dimCheckpoint(cp));
+    }
+
+    updateCheckpoints() {
+        const p = this.player;
+        for (const cp of this.checkpoints) {
+            if (!cp.active && Math.abs(p.x - cp.x) < 22 && Math.abs(p.body.bottom - cp.y) < 56) {
+                this.activateCheckpoint(cp);
+            }
+        }
+    }
+
+    activateCheckpoint(cp) {
+        cp.active = true;
+        if (!this.respawnPoint || cp.x > this.respawnPoint.x) this.respawnPoint = { x: cp.x, y: cp.y };
+
+        if (cp.sprite.clearTint) cp.sprite.clearTint();
+        else cp.sprite.setAlpha(1);
+        const top = cp.y - cp.sprite.displayHeight;
+        const gemY = top + cp.sprite.displayHeight * 0.12;
+
+        cp.light = this.add.image(cp.x, gemY, 'glow').setTint(0xb070ff)
+            .setBlendMode(Phaser.BlendModes.ADD).setScale(0.3).setAlpha(0).setDepth(-3);
+        this.tweens.add({
+            targets: cp.light, scale: 1.3, alpha: 0.55, duration: 450, ease: 'Back.easeOut',
+            onComplete: () => this.tweens.add({
+                targets: cp.light, alpha: 0.25, scale: 1.05, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
+            })
+        });
+        this.burst(cp.x, gemY, [0xe8c8ff, 0xb070ff, 0xffffff], 20, 140, 60);
+
+        const label = this.add.text(cp.x, top - 6, this.text('checkpoint'), {
+            fontFamily: '"Press Start 2P"', fontSize: '10px', color: '#e8c8ff',
+            stroke: '#1a0d10', strokeThickness: 4
+        }).setOrigin(0.5, 1).setDepth(20);
+        this.tweens.add({ targets: label, y: label.y - 24, alpha: 0, delay: 600, duration: 1000, onComplete: () => label.destroy() });
+
+        this.game.events.emit('checkpoint', { x: cp.x, y: cp.y });
+    }
+
+    // ---- zıplatan kristal
+
+    setupBouncers(list) {
+        this.bouncers = this.physics.add.staticGroup();
+        for (const o of list) {
+            const art = this.hasDecor('bouncer')
+                ? this.add.image(o.x, o.y + 1, 'decor', 'bouncer').setOrigin(0.5, 1)
+                : this.add.rectangle(o.x, o.y + 1, 30, 14, 0x3d9bd6).setOrigin(0.5, 1);
+            art.setDepth(-1);
+            const w = art.displayWidth;
+            const h = art.displayHeight;
+
+            const light = this.add.image(o.x, o.y - h * 0.6, 'glow').setTint(0x4fc8ff)
+                .setBlendMode(Phaser.BlendModes.ADD).setScale(0.9, 0.5).setAlpha(0.35).setDepth(-2);
+            this.tweens.add({ targets: light, alpha: 0.15, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+            // Ayaklar bu bölgeye girince fırlatır (yandan yürüyerek gelince de).
+            const zone = this.add.zone(o.x, o.y - h / 2 + 2, w - 8, h - 2);
+            this.physics.add.existing(zone, true);
+            this.bouncers.add(zone);
+            zone.art = art;
+            zone.light = light;
+        }
+        this.physics.add.overlap(this.player, this.bouncers, (player, zone) => this.bounce(zone));
+    }
+
+    bounce(zone) {
+        const p = this.player;
+        if (p.dead || p.frozen || p.body.velocity.y < 0) return;
+        if (this.time.now < (zone.cooldownUntil ?? 0)) return;
+        zone.cooldownUntil = this.time.now + 200;
+
+        p.launch(BOUNCE_VELOCITY);
+        this.game.events.emit('player-jump', { x: p.x, y: p.body.bottom });
+        this.game.events.emit('bounce', { x: zone.x, y: zone.y });
+
+        this.tweens.add({ targets: zone.art, scaleY: 0.55, scaleX: 1.15, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
+        this.tweens.add({ targets: zone.light, alpha: 0.8, scaleX: 1.4, duration: 90, yoyo: true });
+        this.burst(zone.x, zone.y - 6, [0xe8fbff, 0x8fe3ff, 0x4fc8ff], 14, 160, 200);
+    }
+
+    // ---- çöken taş
+
+    setupCrumbles() {
+        this.crumbles = this.physics.add.staticGroup();
+        const tex = this.textures.get('tiles');
+        const columns = Math.max(1, Math.floor(tex.source[0].width / TILE));
+
+        for (const tile of this.layer.filterTiles(cell => cell.properties?.crumble)) {
+            const id = tile.index - this.tileset.firstgid;
+            const frame = `crumble-${id}`;
+            if (!tex.has(frame)) tex.add(frame, 0, (id % columns) * TILE, Math.floor(id / columns) * TILE, TILE, TILE);
+
+            const x = tile.pixelX + TILE / 2;
+            const y = tile.pixelY + TILE / 2;
+            this.layer.removeTileAt(tile.x, tile.y);
+            const block = this.crumbles.create(x, y, 'tiles', frame);
+            block.home = { x, y };
+            block.crumbleState = null;
+        }
+
+        this.physics.add.collider(this.player, this.crumbles, (player, block) => {
+            if (player.body.bottom <= block.body.top + 2) this.crumble(block);
+        });
+    }
+
+    crumble(block) {
+        if (block.crumbleState) return;
+        block.crumbleState = 'shaking';
+        this.burst(block.x, block.y + TILE / 2, [0x624150, 0x3b2c43, 0x8b5959], 6, 60, 400);
+        // Sallanma sadece görüntü; düşme zamanı oyun saatine bağlı (animasyona değil).
+        this.tweens.add({ targets: block, x: block.home.x + 1, duration: 40, yoyo: true, repeat: -1 });
+        this.time.delayedCall(CRUMBLE.shakeMs, () => this.dropCrumble(block));
+    }
+
+    dropCrumble(block) {
+        block.crumbleState = 'gone';
+        this.tweens.killTweensOf(block);
+        block.x = block.home.x;
+        block.body.enable = false;
+        this.burst(block.x, block.y, [0x624150, 0x3b2c43, 0x2d1b29], 10, 90, 500);
+        this.tweens.add({
+            targets: block, y: block.home.y + 56, alpha: 0, angle: Phaser.Math.Between(-25, 25),
+            duration: 420, ease: 'Quad.easeIn'
+        });
+        this.time.delayedCall(CRUMBLE.respawnMs, () => this.restoreCrumble(block));
+    }
+
+    restoreCrumble(block) {
+        // Oyuncu tam o karedeyse içinde kalmasın: biraz sonra tekrar dene.
+        const b = this.player.body;
+        const cell = new Phaser.Geom.Rectangle(block.home.x - TILE / 2, block.home.y - TILE / 2, TILE, TILE);
+        const body = new Phaser.Geom.Rectangle(b.left, b.top, b.width, b.height);
+        if (!this.player.dead && Phaser.Geom.Intersects.RectangleToRectangle(cell, body)) {
+            this.time.delayedCall(300, () => this.restoreCrumble(block));
+            return;
+        }
+        this.tweens.killTweensOf(block);
+        block.setPosition(block.home.x, block.home.y).setAngle(0).setAlpha(0);
+        block.refreshBody();
+        block.body.enable = true;
+        block.crumbleState = null;
+        this.tweens.add({ targets: block, alpha: 1, duration: 250 });
+    }
+
+    // ---- sarkıt
+
+    setupStalactites(list) {
+        this.stalactites = [];
+        if (!this.hasDecor('stalactite')) return;
+        for (const o of list) {
+            const img = this.add.image(o.x, o.y, 'decor', 'stalactite').setOrigin(0.5, 0).setDepth(6);
+            this.stalactites.push({ img, home: { x: o.x, y: o.y }, state: 'idle', vy: 0, until: 0 });
+        }
+    }
+
+    updateStalactites(time, delta) {
+        if (!this.stalactites?.length) return;
+        const p = this.player;
+        const b = p.body;
+        const alive = !p.dead && !this.finished;
+        const dt = delta / 1000;
+
+        for (const s of this.stalactites) {
+            const img = s.img;
+            if (s.state === 'idle') {
+                if (alive && Math.abs(p.x - img.x) < STALACTITE.triggerX && b.top > img.y + img.height / 2) {
+                    s.state = 'shake';
+                    s.until = time + STALACTITE.shakeMs;
+                }
+            } else if (s.state === 'shake') {
+                img.x = s.home.x + (Math.floor(time / 40) % 2 ? 1 : -1);
+                if (time >= s.until) {
+                    img.x = s.home.x;
+                    s.state = 'fall';
+                    s.vy = 0;
+                }
+            } else if (s.state === 'fall') {
+                s.vy = Math.min(s.vy + STALACTITE.gravity * dt, STALACTITE.maxSpeed);
+                img.y += s.vy * dt;
+                const tipX = img.x;
+                const tipY = img.y + img.height;
+
+                if (alive && tipX > b.left - 4 && tipX < b.right + 4 && tipY > b.top && img.y < b.bottom) {
+                    this.hitByStalactite(s);
+                    continue;
+                }
+                const tile = this.layer.getTileAtWorldXY(tipX, tipY);
+                const filled = this.corpses.isFilled(Math.floor(tipX / TILE), Math.floor(tipY / TILE));
+                if (tile?.collides || filled || tipY > this.map.heightInPixels) this.shatterStalactite(s);
+            }
+        }
+    }
+
+    hitByStalactite(s) {
+        const p = this.player;
+        const dir = Math.sign(p.x - s.img.x) || (p.flipX ? 1 : -1);
+        p.knockback(dir * STALACTITE.knockX, STALACTITE.knockY, STALACTITE.stunMs);
+        this.cameras.main.shake(120, 0.004);
+        this.tweens.add({
+            targets: p, alpha: 0.35, duration: 60, yoyo: true, repeat: 3, onComplete: () => p.setAlpha(1)
+        });
+        this.game.events.emit('player-hit', { x: p.x, y: p.y, by: 'stalactite' });
+        this.shatterStalactite(s);
+    }
+
+    shatterStalactite(s) {
+        const img = s.img;
+        this.burst(img.x, img.y + img.height - 6, [0x4b3f5c, 0x352b45, 0x5f5272], 12, 130, 500);
+        img.setVisible(false);
+        s.state = 'gone';
+        this.time.delayedCall(STALACTITE.respawnMs, () => {
+            img.setPosition(s.home.x, s.home.y).setVisible(true).setAlpha(0);
+            this.tweens.add({ targets: img, alpha: 1, duration: 500 });
+            s.state = 'idle';
+        });
     }
 
     setupCamera() {
@@ -225,12 +731,14 @@ export default class GameScene extends Phaser.Scene {
         if (!this.player) return;
         this.controls.update();
         this.corpses.update(this.cameras.main);
+        this.updateStalactites(time, delta);
 
         const player = this.player;
         if (player.dead || this.finished) return;
 
         const hazard = this.scanHazards();
         player.update(time, delta, this.controls, { inWater: hazard.water !== null });
+        this.updateCheckpoints();
 
         if (hazard.kill) {
             const cell = this.topOfHazard(hazard.kill);
@@ -350,12 +858,15 @@ export default class GameScene extends Phaser.Scene {
 
     respawn() {
         if (!this.player || (!this.player.dead && !this.finished)) return;
+        // Bölüm bittiyse baştan başlanır: kayıt noktaları sıfırlanır.
+        if (this.finished) this.resetCheckpoints();
         this.finished = false;
         this.finishText?.destroy();
         this.finishText = null;
 
+        const point = this.respawnPoint ?? this.spawnPoint;
         this.player.unfreeze();
-        this.player.respawn(this.spawnPoint.x, this.spawnPoint.y);
+        this.player.respawn(point.x, point.y);
         this.controls.setEnabled(true);
 
         // GameOver kamerayı cesede yaklaştırmış olabilir: eski haline getir.

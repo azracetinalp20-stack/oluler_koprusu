@@ -3,9 +3,10 @@
 import Phaser from "phaser";
 import { initNetwork, onDeath, onProgress, onStats } from "../network.js";
 
-// TODO: Bölümün gerçek ölçülerini oyun mekaniği kişisinden öğren ve güncelle.
-const LEVEL_LENGTH = 6400; // bölümün piksel olarak uzunluğu (x)
-const LEVEL_HEIGHT = 720; // bölümün piksel olarak yüksekliği (y)
+// level1.json: 176 x 17 kare, kare boyutu 32 px
+const LEVEL_LENGTH = 5632; // 176 * 32 — bölümün piksel olarak uzunluğu (x)
+const LEVEL_HEIGHT = 544; // 17 * 32 — bölümün piksel olarak yüksekliği (y)
+const GOAL_X = 5376; // bitiş bölgesinin x konumu: ilerleme %100 burada olur
 
 const FONT = '"Press Start 2P", monospace';
 const COLORS = {
@@ -60,11 +61,11 @@ export default class LiveMapScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // İlerleme çubuğu
+    // İlerleme çubuğu (yazı çubuğun ÜSTÜNDE, çakışma yok)
     this.barBg = this.add.graphics();
     this.barFill = this.add.graphics();
     this.progressText = this.add
-      .text(width / 2, 78, "", {
+      .text(width / 2, 60, "", {
         fontFamily: FONT,
         fontSize: "16px",
         color: "#7df9ff",
@@ -73,7 +74,7 @@ export default class LiveMapScene extends Phaser.Scene {
 
     // Sayaçlar
     this.statsText = this.add
-      .text(width / 2, 112, "", {
+      .text(width / 2, 118, "", {
         fontFamily: FONT,
         fontSize: "12px",
         color: "#ffe66d",
@@ -91,19 +92,24 @@ export default class LiveMapScene extends Phaser.Scene {
 
     this.drawBar(0);
     this.updateProgressText(0);
-    this.updateStats({ totalDeaths: 0, online: 0 });
+    this.levelNo = 1;
+    this.updateStats({ totalDeaths: 0, levelDeaths: 0, online: 0, highestLevel: 0 });
 
     // Ağ bağlantısı
+    // ?harita&bolum=2 gibi: hangi bölümün haritası gösterilecek (varsayılan 1)
+    const params = new URLSearchParams(window.location.search);
+    this.levelNo = Math.max(1, parseInt(params.get("bolum"), 10) || 1);
+
     initNetwork();
-    this.unsubs.push(onDeath((d) => this.addDeath(d)));
+    this.unsubs.push(onDeath((d) => this.addDeath(d), this.levelNo));
     this.unsubs.push(
       onProgress((maxX) => {
         this.maxX = maxX;
         this.drawBar(maxX);
         this.updateProgressText(maxX);
-      })
+      }, this.levelNo)
     );
-    this.unsubs.push(onStats((s) => this.updateStats(s)));
+    this.unsubs.push(onStats((s) => this.updateStats(s), this.levelNo));
 
     // Sahne kapanınca dinleyicileri bırak
     this.events.once("shutdown", () => {
@@ -151,7 +157,7 @@ export default class LiveMapScene extends Phaser.Scene {
     const bx = 80;
     const by = 96;
     const bh = 14;
-    const ratio = Phaser.Math.Clamp(maxX / LEVEL_LENGTH, 0, 1);
+    const ratio = Phaser.Math.Clamp(maxX / GOAL_X, 0, 1);
 
     this.barBg.clear();
     this.barBg.lineStyle(2, 0x7df9ff, 1);
@@ -163,13 +169,14 @@ export default class LiveMapScene extends Phaser.Scene {
   }
 
   updateProgressText(maxX) {
-    const pct = Math.floor(Phaser.Math.Clamp(maxX / LEVEL_LENGTH, 0, 1) * 100);
+    const pct = Math.floor(Phaser.Math.Clamp(maxX / GOAL_X, 0, 1) * 100);
     this.progressText.setText(`İNSANLIK BU BÖLÜMÜN %${pct}'İNİ GEÇTİ`);
   }
 
-  updateStats({ totalDeaths, online }) {
+  updateStats({ totalDeaths, levelDeaths, online, highestLevel }) {
+    const deaths = levelDeaths ?? totalDeaths;
     this.statsText.setText(
-      `TOPLAM ÖLÜM: ${totalDeaths}     ÇEVRİMİÇİ: ${online}`
+      `BÖLÜM ${this.levelNo}   ÖLÜM: ${deaths}   ÇEVRİMİÇİ: ${online}   REKOR BÖLÜM: ${highestLevel || 0}`
     );
   }
 

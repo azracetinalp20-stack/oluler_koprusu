@@ -1,5 +1,5 @@
 /**
- * Oyuncu karakteri: taban beden + saç + renkler + (ileride) kıyafet katmanları,
+ * Oyuncu karakteri: taban beden + saç + renkler + kıyafet katmanları,
  * ve bunlardan oyun içinde üretilen animasyon kareleri.
  *
  * Her şey 48x48'lik tek bir taban pozdan çıkar: beden parçalara ayrılır (kafa,
@@ -154,11 +154,187 @@ export const HAIRS = [
     }
 ];
 
-// Kıyafetler: senin çizimlerin geldikçe buraya eklenecek. Her biri taban pozun
-// üstüne çizilen 48 satırlık bir katman (BASE gibi), ve harflerinin renkleri.
+// Kıyafetler (senin çizimlerin). Her biri taban pozun üstüne çizilen bir katman:
+// sadece dolu satırlar yazılır (rowsFrom), harflerin renkleri colors içinde.
+//   o          kontur: tenin kontur rengini alır (başka ten seçilince ona uyar)
+//   hideHair   saçı gizler (başlık, kapüşon)
+//   skirt      etek/cübbe: 41. satırdan bu satıra kadarki pikseller bacaklarla değil gövdeyle oynar
+// Katmanın 28. satıra kadarki kısmı (şapka, bandana, maske) saçın ÜSTÜNE, gerisi saçın altına çizilir.
 export const OUTFITS = [
-    { id: 'yok', tr: 'YOK', en: 'NONE' }
+    { id: 'yok', tr: 'YOK', en: 'NONE' },
+    {
+        id: 'esofman', tr: 'EŞOFMAN', en: 'TRACKSUIT',
+        colors: { a: '#5a1fc2', b: '#7b2fff', c: '#4a18a8', d: '#ffffff', e: '#ff2bd6', f: '#00f0ff', g: '#1b1b3a', i: '#12122a', j: '#c9c9d6' },
+        layer: rowsFrom(29, [
+            '..................aaaaaaaaaaaa..................',
+            '.................bacbbdbbdbacba.................',
+            '................bbacbbdbbdbacaba................',
+            '...............bbacbbbebbebbacbba...............',
+            '..............ffffcffffffffffcffff..............',
+            '.............aaaaacbbbbbbbbbacaaaaa.............',
+            '.............aaaacbbbccccccbbacaaaa.............',
+            '..................bbbaaaaaabba..................',
+            '..................aaaaaaaaaaaa..................',
+            '..................aaaaaaaaaaaa..................',
+            '..................gggggggggggg..................',
+            '..................egggggggggge..................',
+            '..................egggi..gggge..................',
+            '..................egggi..gggge..................',
+            '..................eiiii..iiiie..................',
+            '...................jjjj..jjjj...................',
+            '...................eee....eee...................'
+        ])
+    },
+    {
+        id: 'tulum', tr: 'TULUM', en: 'OVERALLS',
+        colors: { a: '#e0a800', b: '#2f6fe0', c: '#214fb0', d: '#ffd23f', e: '#b8860b', f: '#ffe680', g: '#8fb8ff', i: '#c41f1f', j: '#ffffff' },
+        layer: rowsFrom(29, [
+            '..................aabcddddbcaa..................',
+            '.................daebcddddbceda.................',
+            '................ddaebcddddbceada................',
+            '...............aaaeabcaaaabcaeaaa...............',
+            '...................bfbbbbbbfc...................',
+            '...................bbbbbbbbbc...................',
+            '..................bbbbggggbbbc..................',
+            '..................bbbbccccbbbc..................',
+            '..................bbbbbbbbbbbc..................',
+            '..................cccccccccccc..................',
+            '..................bbbbbbbbbbbb..................',
+            '..................bbbbbbbbbbbb..................',
+            '..................bbbbc..bbbbc..................',
+            '..................ccccc..ccccc..................',
+            '..................ggggg..ggggg..................',
+            '...................iiii..iiii...................',
+            '...................jjj....jjj...................'
+        ])
+    },
+    {
+        id: 'elbise', tr: 'ELBİSE', en: 'DRESS', skirt: 43,
+        colors: { a: '#ffffff', b: '#ff2e63', c: '#c4143f', d: '#ffb3c6', e: '#ffd23f', f: '#d9d9e8', g: '#2a1b3d' },
+        layer: rowsFrom(29, [
+            '..................aaaaaaaaaaaa..................',
+            '.................bccbbaaaabccbc.................',
+            '................bbccbbbddbbcccbc................',
+            '...............ccccbbbbbbbbbccccc...............',
+            '...................bbbbbbbbbc...................',
+            '...................bbbbbbbbbc...................',
+            '..................bbbbbbbbbbbc..................',
+            '..................ccccceeccccc..................',
+            '..................bbbbbbbbbbbc..................',
+            '..................cccccccccccc..................',
+            '...............obbbcbbbccbbbcbbbo...............',
+            '..............obbbbcbbbccbbbcbbbbo..............',
+            '.............occcccccccccccccccccco.............',
+            '.............oaaaaaaaaaaaaaaaaaaaao.............',
+            '..............ooo..............ooo..............',
+            '...................ffff..ffff...................',
+            '...................ggg....ggg...................'
+        ])
+    },
+    {
+        id: 'ninja', tr: 'NİNJA', en: 'NINJA', hideHair: true,
+        colors: { a: '#23233a', b: '#ff2e4d', c: '#c9d1d9', d: '#ffffff', e: '#c41230', f: '#3a3a5e', g: '#0b0b1a', i: '#15152a' },
+        layer: rowsFrom(7, [
+            '...................aaaaaaaaaa...................',
+            '.................aaaaaaaaaaaaaa.................',
+            '................aaaaaaaaaaaaaaaa................',
+            '...............aaaaaaaaaaaaaaaaaa...............',
+            '..............aaaaaaaaaaaaaaaaaaaa..............',
+            '..............aaaaaaaaaaaaaaaaaaaa..............',
+            '..............aaaaaaaaaaaaaaaaaaaa..............',
+            '.............aaaaaaaaaaaaaaaaaaaaaa.............',
+            '.............aaaaaaaaaaaaaaaaaaaaaa.............',
+            '.............bbbbbbbbbcddcbbbbbbbbb.ooo.........',
+            '.............eeeeeeeeecccceeeeeeeee.bbboo.......',
+            '....................................obbbbo......',
+            '.....................................oeeeeo.....',
+            '......................................ooobo.....',
+            '.........................................o......',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '.................aaffffffffffaa.................',
+            '..................aaaaaaaaaaaa..................',
+            '................................................',
+            '..................bbbbbbbbbbbb..................',
+            '.................ffgfeeeeeeigff.................',
+            '................faigfaaaaaaigiai................',
+            '...............aaigfaaaaaaaaigaai...............',
+            '..............aaaigfaaaaaaaaigaaai..............',
+            '.............aaaaigfaaaaaaaaigiaaai.............',
+            '.............bbbbgbbbbbbbbbbbbgbbbb.............',
+            '..................eeeeeeeeeeee..................',
+            '..................aaaaaaaabbai..................',
+            '..................ffiiiiiiibii..................',
+            '..................aaaaaaaaaaaa..................',
+            '..................aaaaaaaaaaaa..................',
+            '..................aaaai..aaaai..................',
+            '..................aaaai..aaaai..................',
+            '..................bbbbb..bbbbb..................',
+            '...................fffa..affa...................',
+            '...................aaa....aaa...................'
+        ])
+    },
+    {
+        id: 'buyucu', tr: 'BÜYÜCÜ', en: 'WIZARD', skirt: 44,
+        colors: { a: '#33279a', b: '#4b3bcb', c: '#ffd23f', d: '#241a6e', e: '#fff3b0', f: '#7a4b2a' },
+        layer: rowsFrom(0, [
+            '........................ooaao...................',
+            '.......................obbaao...................',
+            '.....................oobbbbaao..................',
+            '....................obbbbbbaao..................',
+            '..................oobbbbbbbbaao.................',
+            '.................obbbbbbbbbcaao.................',
+            '................obbbbcbbbbbbbaao................',
+            '...............obbbbcccbbbbbbbaao...............',
+            '..............obbbbbbcbbbcbbbbbaao..............',
+            '............oobbbcbbbbbbbbbbbbbbaaoo............',
+            '..........ooccccccccccccccccccccccccoo..........',
+            '.........obbbbbbbbbbbbbbbbbbbbbbbbbbbbo.........',
+            '..........oaaaaaaaaaaaaaaaaaaaaaaaaaao..........',
+            '...........ooo....................ooo...........',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '..................aabbcbbcbbaa..................',
+            '.................badbbbccbbadba.................',
+            '................bbadbcbbbbbadaba................',
+            '...............bbadbbbbbbbbcadbba...............',
+            '..............bbbadbcbbbbbbbadbbba..............',
+            '.............aaaaadbbbbbbbbbadaaaaa.............',
+            '.............cccc.bbbbbbbbbbba.cccc.............',
+            '..................ccccceeccccc..................',
+            '..................bbbbbeebbbba..................',
+            '..................aaaaaccaacaa..................',
+            '................obbbbbbccbbbbbao................',
+            '...............obbbbbbbccbbbbbbao...............',
+            '..............obbbbcbbbccbbbcbbbao..............',
+            '..............obbbbcbbbccbbbcbbbao..............',
+            '.............obbbbbbbbbccbbbbbbbbao.............',
+            '.............occcccccccccccccccccco.............',
+            '..............oooo.fff....fff.oooo..............'
+        ])
+    }
 ];
+
+/** Kıyafet katmanı: verilen satırdan başlayan satırlar, gerisi boş. */
+function rowsFrom(first, lines) {
+    const empty = '.'.repeat(FRAME);
+    return Array.from({ length: FRAME }, (_, y) => lines[y - first] ?? empty);
+}
 
 /** Tasarlama ekranındaki sıralar. */
 export const CATEGORIES = [
@@ -301,8 +477,9 @@ function hairLetters(style) {
 // Bir pikselin hangi beden parçasına ait olduğu (taban pozdaki yerine göre).
 const ARM_L = [19, 19, 18, 18, 18, 17, 17, 17, 17];     // satır 30..38: x < değer -> sol kol
 const ARM_R = [28, 28, 29, 29, 29, 30, 30, 30, 30];     // x > değer -> sağ kol
+const HEAD_LAST_ROW = 28;
 function partOf(x, y) {
-    if (y <= 28) return 'head';
+    if (y <= HEAD_LAST_ROW) return 'head';
     if (y >= 30 && y <= 38) {
         if (x < ARM_L[y - 30]) return 'armL';
         if (x > ARM_R[y - 30]) return 'armR';
@@ -327,6 +504,12 @@ function makeRig(look) {
         O: rgb(hairColor.o), D: rgb(hairColor.d), M: rgb(hairColor.m), L: rgb(hairColor.l)
     };
     const hairGrid = hairLetters(style);
+    const outfitColors = outfit?.layer && {
+        o: colors.o,
+        ...Object.fromEntries(Object.entries(outfit.colors).map(([k, v]) => [k, rgb(v)]))
+    };
+    // Etek/cübbe bacaklarla ikiye bölünmesin: gövdeyle birlikte oynar.
+    const outfitPart = (x, y) => (outfit?.skirt && y > 40 && y <= outfit.skirt ? 'torso' : partOf(x, y));
     const cache = new Map();
 
     return (eyes = 'open', lookDir = 0) => {
@@ -334,21 +517,20 @@ function makeRig(look) {
         if (cache.has(key)) return cache.get(key);
 
         const parts = Object.fromEntries(PART_ORDER.map(p => [p, newBuf()]));
-        const put = (grid, palette, forcePart) => {
+        const put = (grid, palette, part = partOf, rows = () => true) => {
             for (let y = 0; y < N; y++) {
+                if (!rows(y)) continue;
                 for (let x = 0; x < N; x++) {
                     const c = grid[y][x];
                     if (c === '.' || palette[c] === undefined) continue;
-                    parts[forcePart ?? partOf(x, y)][idx(x, y)] = palette[c];
+                    parts[part(x, y)][idx(x, y)] = palette[c];
                 }
             }
         };
         put(baseLetters(eyes, lookDir), colors);
-        if (outfit?.layer) {
-            const pal = Object.fromEntries(Object.entries(outfit.colors).map(([k, v]) => [k, rgb(v)]));
-            put(outfit.layer, pal);
-        }
-        put(hairGrid, colors, 'head');      // saç her zaman kafayla birlikte oynar
+        if (outfitColors) put(outfit.layer, outfitColors, outfitPart, y => y > HEAD_LAST_ROW);   // giysi
+        if (!outfit?.hideHair) put(hairGrid, colors, () => 'head');      // saç her zaman kafayla oynar
+        if (outfitColors) put(outfit.layer, outfitColors, outfitPart, y => y <= HEAD_LAST_ROW);  // şapka, bandana
         cache.set(key, parts);
         return parts;
     };
