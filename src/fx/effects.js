@@ -51,8 +51,61 @@ function ensureDotTexture(scene) {
 
 const SMOKE_FRAMES = ['0', '1', '2', '3'];
 
+// Baloncuk: şeffaf mavi iç, beyaz kenar, küçük parlama
+function ensureBubbleTexture(scene) {
+    if (scene.textures.exists('bubble')) return;
+    const tex = scene.textures.createCanvas('bubble', 32, 32);
+    const ctx = tex.getContext();
+    ctx.fillStyle = 'rgba(160, 220, 255, 0.18)';
+    ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(230, 248, 255, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.beginPath(); ctx.arc(11, 10, 3, 0, Math.PI * 2); ctx.fill();
+    tex.refresh();
+    tex.setFilter(LINEAR);
+}
+
+// Suda ölüm: duman yerine yükselen baloncuklar ve sıçrayan su damlaları
+function drownBubbles(scene, x, y) {
+    ensureBubbleTexture(scene);
+    ensureDotTexture(scene);
+
+    // Önce bir kerede büyük bir baloncuk kümesi
+    const burst = scene.add.particles(x, y, 'bubble', {
+        emitting: false,
+        speedX: { min: -50, max: 50 }, speedY: { min: -140, max: -50 },
+        scale: { min: 0.2, max: 0.55 }, alpha: { start: 1, end: 0 },
+        accelerationY: -60, lifespan: { min: 900, max: 1600 }
+    }).setDepth(56);
+    burst.explode(14);
+
+    // Sonra bir süre yukarı süzülen küçük baloncuklar (sağa sola salınarak)
+    const stream = scene.add.particles(x, y, 'bubble', {
+        x: { min: -10, max: 10 },
+        speedX: { min: -18, max: 18 }, speedY: { min: -70, max: -35 },
+        scale: { start: 0.12, end: 0.3 }, alpha: { start: 0.9, end: 0 },
+        lifespan: { min: 1400, max: 2400 }, frequency: 70, quantity: 1
+    }).setDepth(56);
+    scene.time.delayedCall(1300, () => stream.stop());
+
+    // Sıçrayan su damlaları
+    const splash = scene.add.particles(x, y - 6, 'soft-dot', {
+        emitting: false,
+        speed: { min: 80, max: 200 }, angle: { min: 220, max: 320 },
+        scale: { start: 0.1, end: 0 }, alpha: { start: 1, end: 0 },
+        tint: [0xbfe9ff, 0x7fc4ff, 0xffffff], gravityY: 500,
+        lifespan: { min: 500, max: 900 }
+    }).setDepth(57);
+    splash.explode(20);
+
+    scene.time.delayedCall(4000, () => [burst, stream, splash].forEach(e => e.destroy()));
+}
+
 // ---------- ÖLÜM EFEKTİ ----------
 export function deathSmoke(scene, x, y, type = 'spike') {
+    if (type === 'water') return drownBubbles(scene, x, y);   // suda: duman yerine baloncuk
     ensureSmokeTexture(scene);
     ensureDotTexture(scene);
     const emitters = [];
