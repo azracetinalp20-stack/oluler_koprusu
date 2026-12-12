@@ -11,6 +11,7 @@ const SOUNDS = {
   death: "assets/sounds/death.wav",
   coin: "assets/sounds/coin.wav",
   countdown: "assets/sounds/countdown.wav",
+  levelcomplete: "assets/sounds/levelcomplete.wav",
 };
 const MUSIC_FILE = "assets/sounds/music.mp3";
 
@@ -28,14 +29,34 @@ function load(name) {
   return cache[name];
 }
 
+const VOLUMES = { jump: 1.0, death: 0.9, coin: 0.8, countdown: 0.8, levelcomplete: 1.0 };
+const MIN_GAP_MS = 80; // aynı ses bu süreden sık çalmasın
+const MAX_PLAYING = 3; // aynı sesten aynı anda en fazla bu kadar
+const lastPlayed = {};
+const playing = {};
+
 /** Efekt çal. name: "jump" | "death" | "coin" | "countdown" */
 export function playSfx(name) {
   if (muted || !SOUNDS[name]) return;
+  const now = performance.now();
+  if (now - (lastPlayed[name] || 0) < MIN_GAP_MS) return;
+  playing[name] = playing[name] || [];
+  // Çok fazla üst üste binmişse en eskisini durdur
+  while (playing[name].length >= MAX_PLAYING) {
+    const old = playing[name].shift();
+    old.pause();
+  }
+  lastPlayed[name] = now;
   try {
     // Üst üste çalabilmesi için kopya kullan
     const node = load(name).cloneNode();
-    node.volume = name === "death" ? 0.9 : 0.6;
-    node.play().catch(() => {});
+    node.volume = VOLUMES[name] ?? 0.8;
+    const done = () => {
+      playing[name] = playing[name].filter((n) => n !== node);
+    };
+    node.addEventListener("ended", done);
+    playing[name].push(node);
+    node.play().catch(done);
   } catch (e) {
     /* ses yoksa oyun yine de çalışsın */
   }
@@ -51,6 +72,20 @@ export function startMusic() {
   music.play().catch(() => {
     musicStarted = false; // izin yok ya da dosya yok; sonra tekrar denenebilir
   });
+}
+
+// Ölünce müzik durur, yeniden başlayınca devam eder
+const DEATH_PAUSE_MS = 3000; // yeniden başlama olayı gelmezse müzik bu süre sonra kendiliğinden döner
+const LEVEL_DONE_PAUSE_MS = 1800; // zafer sesi bitince müzik döner
+let resumeTimer = null;
+
+export function pauseMusic() {
+  if (music) music.pause();
+}
+
+export function resumeMusic() {
+  clearTimeout(resumeTimer);
+  if (music && musicStarted && !muted) music.play().catch(() => {});
 }
 
 export function setMuted(value) {
@@ -74,7 +109,26 @@ export function initAudio(game) {
 
   // Sözleşmedeki olaylar
   game.events.on("player-jump", () => playSfx("jump"));
-  game.events.on("player-died", () => playSfx("death"));
+  game.events.on("player-died", () => {
+    pauseMusic();
+    playSfx("death");
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(resumeMusic, DEATH_PAUSE_MS);
+  });
+
+  // Bölüm başarıyla bitince: müzik susar, zafer sesi çalar, sonra müzik döner
+  const levelDone = () => {
+    clearTimeout(resumeTimer);
+    pauseMusic();
+    playSfx("levelcomplete");
+    resumeTimer = setTimeout(resumeMusic, LEVEL_DONE_PAUSE_MS);
+  };
+  ["level-complete", "level-clear"].forEach((e) => game.events.on(e, levelDone));
+
+  // Oyun yeniden başlayınca müzik geri gelir (hangi olay gönderiliyorsa o çalışır)
+  ["player-respawn", "player-restart", "game-restart", "level-start"].forEach(
+    (e) => game.events.on(e, resumeMusic)
+  );
 
   // Diğer sahneler için genel kanal: game.events.emit("play-sfx", "coin")
   game.events.on("play-sfx", (name) => playSfx(name));
