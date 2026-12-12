@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import { addAtmosphere } from '../fx/effects.js';
 import { getUnlocked, getPersonalCleared, watchGlobalCleared } from '../progress.js';
 import { playSfx } from '../audio.js';
 import { prepareLevel } from '../levels/levelgen.js';
+import { buildCharacter, loadLook, normalizeLook } from '../character.js';
 
 const FONT = '"Press Start 2P", monospace';
 const COLS = 5, ROWS = 2, PER_PAGE = COLS * ROWS;
@@ -47,6 +48,9 @@ export default class LevelSelectScene extends Phaser.Scene {
         this.input.keyboard?.on('keydown-LEFT', () => this.changePage(-1));
         this.input.keyboard?.on('keydown-RIGHT', () => this.changePage(1));
         this.input.keyboard?.on('keydown-ENTER', () => this.play(getUnlocked()));
+        this.input.keyboard?.on('keydown-C', () => this.editCharacter());
+
+        this.addCharacterButton();
 
         // Telefonda sola/sağa kaydırarak sayfa değiştirme
         this.input.on('pointerup', p => {
@@ -138,6 +142,47 @@ export default class LevelSelectScene extends Phaser.Scene {
             });
         }
         return c;
+    }
+
+    /** Sağ üst: karakteri düzenle (karakter ekranı, oradan mağaza). HAZIR deyince buraya döner. */
+    addCharacterButton() {
+        if (!this.scene.get('Character')) return;
+        const { width } = this.scale;
+        const x = width - 112, y = 60, w = 176, h = 64;
+        const label = t('levelsCharacter') !== 'levelsCharacter'
+            ? t('levelsCharacter')
+            : (getLang() === 'en' ? 'CHARACTER' : 'KARAKTER');
+
+        const btn = this.add.container(x, y);
+        const g = this.add.graphics();
+        g.fillStyle(0x2a1c12, 0.92);
+        g.fillRoundedRect(-w / 2, -h / 2, w, h, 10);
+        g.lineStyle(3, 0xff8a3d, 1);
+        g.strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
+        btn.add(g);
+
+        // Karakterin kendisi (kayıtlı görünüm), hafifçe nefes alır
+        const look = normalizeLook(this.registry.get('look') ?? loadLook());
+        buildCharacter(this, look, 'portrait');
+        const portrait = this.add.sprite(-w / 2 + 34, 2, 'portrait', 0).setScale(1.25);
+        portrait.play('portrait-idle');
+        btn.add(portrait);
+
+        btn.add(this.add.text(20, 0, label, {
+            fontFamily: FONT, fontSize: '10px', color: '#fff1d6', stroke: '#1c0d12', strokeThickness: 4
+        }).setOrigin(0.5));
+
+        btn.setSize(w, h).setInteractive({ useHandCursor: true });
+        btn.on('pointerover', () => btn.setScale(1.06));
+        btn.on('pointerout', () => btn.setScale(1));
+        btn.on('pointerdown', () => this.editCharacter());
+    }
+
+    editCharacter() {
+        if (this.leaving || !this.scene.get('Character')) return;
+        this.leaving = true;
+        playSfx('coin');
+        this.scene.start('Character');
     }
 
     play(n) {
