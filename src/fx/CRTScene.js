@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getSettings } from '../settings.js';
 
 export default class CRTScene extends Phaser.Scene {
     constructor() { super({ key: 'CRT', active: true }); }   // oyun açılınca kendiliğinden başlar
@@ -38,5 +39,8 @@ export default class CRTScene extends Phaser.Scene {
             delay: 120, loop: true,
             callback: () => flicker.setAlpha(Math.random() * 0.02)
         });
+
+        // Ayarlardan kapatıldıysa görünmez başla
+        if (!getSettings().crt) this.scene.setVisible(false);
     }
 }

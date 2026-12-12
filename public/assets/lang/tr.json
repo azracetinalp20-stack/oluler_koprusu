@@ -16,5 +16,17 @@
     "clearDeaths": "{n} KEZ ÖLDÜN",
     "unlocked": "YENİ BÖLÜM AÇILDI: {n}",
     "nextLevel": "SONRAKİ",
-    "levelsBtn": "BÖLÜMLER"
+    "levelsBtn": "BÖLÜMLER",
+    "settingsTitle": "AYARLAR",
+    "setMusic": "MÜZİK",
+    "setSfx": "EFEKTLER",
+    "setLang": "DİL",
+    "setCrt": "ESKİ TV EFEKTİ",
+    "setFull": "TAM EKRAN",
+    "on": "AÇIK",
+    "off": "KAPALI",
+    "resetProgress": "İLERLEMEYİ SIFIRLA",
+    "resetConfirm": "EMİN MİSİN? TEKRAR BAS",
+    "resetDone": "SIFIRLANDI",
+    "back": "GERİ"
 }

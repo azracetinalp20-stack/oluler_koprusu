@@ -45,8 +45,20 @@ export default class HUDScene extends Phaser.Scene {
         this.deathText = this.add.text(width - 24, 14, '', style('10px', '#ffb3a0')).setOrigin(1, 0);
         this.onlineText = this.add.text(width - 24, 32, '', style('10px', '#b8f5a0')).setOrigin(1, 0);
 
+        // Ayarlar (oyun duraklar): ⚙ ya da ESC
+        const gear = this.add.text(width - 24, 52, '⚙', {
+            fontSize: '20px', color: '#ffd9a8', backgroundColor: '#1c0d12', padding: { x: 6, y: 1 }
+        }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+        const openSettings = () => {
+            if (!this.scene.isActive('Game') || this.scene.isActive('Settings') || !this.scene.get('Settings')) return;
+            this.scene.pause('Game');
+            this.scene.launch('Settings', { from: 'Game' });
+        };
+        gear.on('pointerdown', openSettings);
+        this.input.keyboard?.on('keydown-ESC', openSettings);
+
         this.root.add([this.progressText, barBg, this.barFill, this.barShine,
-        this.meMark, this.levelText, this.deathText, this.onlineText]);
+        this.meMark, this.levelText, this.deathText, this.onlineText, gear]);
 
         // Canlı veriler
         net.onProgress(x => {

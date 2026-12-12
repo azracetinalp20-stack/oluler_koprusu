@@ -16,5 +16,17 @@
     "clearDeaths": "YOU DIED {n} TIMES",
     "unlocked": "NEW LEVEL UNLOCKED: {n}",
     "nextLevel": "NEXT",
-    "levelsBtn": "LEVELS"
+    "levelsBtn": "LEVELS",
+    "settingsTitle": "SETTINGS",
+    "setMusic": "MUSIC",
+    "setSfx": "EFFECTS",
+    "setLang": "LANGUAGE",
+    "setCrt": "CRT EFFECT",
+    "setFull": "FULLSCREEN",
+    "on": "ON",
+    "off": "OFF",
+    "resetProgress": "RESET PROGRESS",
+    "resetConfirm": "SURE? PRESS AGAIN",
+    "resetDone": "RESET DONE",
+    "back": "BACK"
 }

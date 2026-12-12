@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { preloadLangs, detectLang, setLang, getLang, t } from '../i18n.js';
 import { addAtmosphere } from '../fx/effects.js';
+import { playSfx } from '../audio.js';
+import '../settings.js';   // kayıtlı ses ayarlarını uygula
 
 const FONT = '"Press Start 2P", monospace';
 
@@ -45,6 +47,15 @@ export default class MenuScene extends Phaser.Scene {
         }).setOrigin(0.5);
         this.tweens.add({ targets: coin, alpha: 0, duration: 500, yoyo: true, repeat: -1, hold: 300 });
 
+        // Sol üstte ayarlar
+        const gear = this.add.text(24, 24, '⚙', {
+            fontSize: '26px', color: '#ffd9a8', backgroundColor: '#1c0d12', padding: { x: 8, y: 2 }
+        }).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+        gear.on('pointerdown', () => {
+            this.scene.launch('Settings', { from: 'Menu' });
+            this.scene.pause();
+        });
+
         // Sağ üstte dil butonu
         const langBtn = this.add.text(width - 24, 24, getLang().toUpperCase(), {
             fontFamily: FONT, fontSize: '12px', color: '#ffd9a8',
@@ -60,7 +71,7 @@ export default class MenuScene extends Phaser.Scene {
         const start = () => {
             if (this.started) return;
             this.started = true;
-            if (this.cache.audio.exists('sfx-coin')) this.sound.play('sfx-coin');
+            playSfx('coin');
             this.cameras.main.flash(250, 255, 220, 180);
             this.time.delayedCall(300, () => this.scene.start('Nickname'));
         };
