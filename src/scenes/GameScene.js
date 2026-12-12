@@ -24,6 +24,17 @@ const CRUMBLE = { shakeMs: 450, respawnMs: 3000 };
 // Sarkıt: oyuncu yaklaşınca sallanıp düşer. Öldürmez, savurur (uçurumun üstündeysen düşersin).
 const STALACTITE = { triggerX: 80, shakeMs: 350, gravity: 1400, maxSpeed: 900, respawnMs: 4000, knockX: 170, knockY: 320, stunMs: 380 };
 
+// Can (0-100). Diken ve uçurum anında öldürür; sarkıt, lav ve su canı azaltır.
+const HEALTH = {
+    max: 100,
+    stalactite: 35,     // sarkıt çarpınca
+    lava: 40,           // lava her değişte (zıplatıp kaçma şansı verir)
+    lavaHop: 380,       // lava değince yukarı sıçrama hızı
+    lavaCooldownMs: 350,
+    regenDelayMs: 1500, // son hasardan bu kadar sonra yavaşça dolar
+    regenPerSec: 12
+};
+
 // Dil dosyasında (assets/lang/*.json) yoksa bunlar kullanılır.
 const TEXT = {
     tr: { checkpoint: 'KAYIT NOKTASI', coinsLost: 'KESE DÜŞTÜ', coinsBanked: 'KASAYA' },
@@ -117,6 +128,7 @@ export default class GameScene extends Phaser.Scene {
 
         this.corpses = new CorpseManager(this, this.map);
         this.player = new Player(this, this.spawnPoint.x, this.spawnPoint.y);
+        this.hp = HEALTH.max;   // can (HUD'da gösterilir)
         this.player.onJump = () => {
             this.game.events.emit('player-jump', { x: this.player.x, y: this.player.body.bottom });
         };
@@ -711,6 +723,23 @@ export default class GameScene extends Phaser.Scene {
         });
         this.game.events.emit('player-hit', { x: p.x, y: p.y, by: 'stalactite' });
         this.shatterStalactite(s);
+
+        // Sarkıt canı azaltır; can biterse taşa dönüşür
+        this.hurt(HEALTH.stalactite, this.time.now);
+        if (this.hp <= 0) {
+            this.killPlayer('spike', Math.floor(p.x / TILE), Math.floor((p.body.bottom - 1) / TILE));
+        }
+    }
+
+    /** Can azaltır. silent: yazı ve kırmızı flaş olmadan (su gibi sürekli hasarlar). */
+    hurt(amount, time, silent = false) {
+        if (this.player?.dead) return;
+        this.hp = Math.max(0, (this.hp ?? HEALTH.max) - amount);
+        this.lastHurtAt = time;
+        if (silent) return;
+        this.cameras.main.flash(120, 200, 30, 30);
+        this.floatText(this.player.x, this.player.y - 40, `-${Math.round(amount)}`, '#ff5a5a');
+        this.game.events.emit('player-hurt', { hp: this.hp, amount });
     }
 
     shatterStalactite(s) {
@@ -866,15 +895,41 @@ export default class GameScene extends Phaser.Scene {
         this.updateCheckpoints();
         this.updateCoins();
 
+        const dt = delta / 1000;
         if (hazard.kill) {
-            const cell = this.topOfHazard(hazard.kill);
-            this.killPlayer(hazard.kill.properties.hazard, cell.col, cell.row);
-            return;
+            const type = hazard.kill.properties.hazard;
+            if (type === 'lava') {
+                // Lav: anında öldürmez; yakar ve yukarı sıçratır, can biterse ölür
+                if (time - (this.lastLavaAt ?? 0) > HEALTH.lavaCooldownMs) {
+                    this.lastLavaAt = time;
+                    this.hurt(HEALTH.lava, time);
+                    player.body.setVelocityY(-HEALTH.lavaHop);
+                    this.burst(player.x, player.body.bottom, [0xff7a2a, 0xffd27a, 0xe8451a], 14, 160, 400);
+                }
+                if (this.hp <= 0) {
+                    const cell = this.topOfHazard(hazard.kill);
+                    this.killPlayer('lava', cell.col, cell.row);
+                    return;
+                }
+            } else {
+                // Diken ve uçurum: anında
+                this.hp = 0;
+                const cell = this.topOfHazard(hazard.kill);
+                this.killPlayer(type, cell.col, cell.row);
+                return;
+            }
         }
-        if (player.drowned && hazard.water) {
-            const col = this.columnUnder(player, hazard.water);
-            this.killPlayer('water', col, this.waterSurfaceRow(col) ?? hazard.water.y);
-            return;
+        if (hazard.water) {
+            // Su: nefes azalır (mağazadaki nefes yükseltmesi süreyi uzatır)
+            const drownSec = (player.stats?.drownMs || 3200) / 1000;
+            this.hurt((HEALTH.max / drownSec) * dt, time, true);
+            if (this.hp <= 0) {
+                const col = this.columnUnder(player, hazard.water);
+                this.killPlayer('water', col, this.waterSurfaceRow(col) ?? hazard.water.y);
+                return;
+            }
+        } else if (!hazard.kill && this.hp < HEALTH.max && time - (this.lastHurtAt ?? 0) > HEALTH.regenDelayMs) {
+            this.hp = Math.min(HEALTH.max, this.hp + HEALTH.regenPerSec * dt);
         }
         if (player.body.top > this.map.heightInPixels) {
             // Haritada uçurum karesi unutulmuşsa: en alt boş kareye ceset.
@@ -993,6 +1048,8 @@ export default class GameScene extends Phaser.Scene {
         this.finishText = null;
 
         const point = this.respawnPoint ?? this.spawnPoint;
+        this.hp = HEALTH.max;
+        this.lastHurtAt = 0;
         this.showCoinCounter(true);
         this.player.unfreeze();
         this.player.respawn(point.x, point.y);

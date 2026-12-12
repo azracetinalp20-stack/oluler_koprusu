@@ -136,11 +136,15 @@ export default class HUDScene extends Phaser.Scene {
         this.tweens.add({ targets: obj, scale: { from: 1.35, to: 1 }, duration: 300, ease: 'Back.easeOut' });
     }
 
-    // Can: suda geçen süreye göre azalır; ölünce sıfır
-    updateHealth(time, player) {
+    // Can: oyun sahnesindeki hp (0-100). Sarkıt, lav ve su azaltır; ölünce sıfır
+    updateHealth(time, game) {
+        const player = game?.player;
         if (!player) return;
-        const drownMs = player.stats?.drownMs || 3200;
-        let hp = player.dead ? 0 : 1 - Phaser.Math.Clamp((player.waterTime || 0) / drownMs, 0, 1);
+        const hp = player.dead ? 0 : Phaser.Math.Clamp((game.hp ?? 100) / 100, 0, 1);
+        if (this.lastHp !== undefined && hp < this.lastHp - 0.05) {
+            this.tweens.add({ targets: this.heart, scale: { from: 1.6, to: 1 }, duration: 250 });
+        }
+        this.lastHp = hp;
         this.hpFill.scaleX = hp;
         this.hpShine.scaleX = hp;
         const color = hp > 0.5 ? 0x5ad45a : hp > 0.25 ? 0xf2c14e : 0xff4a4a;
@@ -203,7 +207,7 @@ export default class HUDScene extends Phaser.Scene {
         }
 
         const game = this.scene.get('Game');
-        this.updateHealth(time, game?.player);
+        this.updateHealth(time, game);
         if (lw && typeof game?.maxX === 'number') {
             this.meMark.x = BAR_X + 1 + (BAR_W - 2) * Phaser.Math.Clamp(game.maxX / lw, 0, 1);
         }
