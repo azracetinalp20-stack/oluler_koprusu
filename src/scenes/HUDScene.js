@@ -41,6 +41,13 @@ export default class HUDScene extends Phaser.Scene {
         // Orta: bölüm numarası
         this.levelText = this.add.text(width / 2, 14, '', style('12px', '#ffd27a')).setOrigin(0.5, 0);
 
+        // Orta: can barı (suda azalır, karada dolar)
+        const HP_W = 150, HP_X = width / 2 - HP_W / 2 + 12, HP_Y = 36;
+        this.heart = this.add.text(HP_X - 14, HP_Y + 5, '❤', { fontSize: '14px', color: '#ff4a4a' }).setOrigin(0.5);
+        const hpBg = this.add.rectangle(HP_X, HP_Y, HP_W, 10, 0x1c0d12).setOrigin(0).setStrokeStyle(2, 0xffd9a8);
+        this.hpFill = this.add.rectangle(HP_X + 1, HP_Y + 1, HP_W - 2, 8, 0x5ad45a).setOrigin(0);
+        this.hpShine = this.add.rectangle(HP_X + 1, HP_Y + 1, HP_W - 2, 2, 0xffffff, 0.35).setOrigin(0);
+
         // Sağ: toplam ölüm ve çevrimiçi
         this.deathText = this.add.text(width - 24, 14, '', style('10px', '#ffb3a0')).setOrigin(1, 0);
         this.onlineText = this.add.text(width - 24, 32, '', style('10px', '#b8f5a0')).setOrigin(1, 0);
@@ -61,6 +68,7 @@ export default class HUDScene extends Phaser.Scene {
         gear.on('pointerdown', openSettings);
         this.input.keyboard?.on('keydown-ESC', openSettings);
 
+        this.root.add([this.heart, hpBg, this.hpFill, this.hpShine]);
         this.root.add([this.progressText, barBg, this.barFill, this.barShine,
         this.meMark, this.levelText, this.deathText, this.onlineText, gear]);
 
@@ -128,6 +136,22 @@ export default class HUDScene extends Phaser.Scene {
         this.tweens.add({ targets: obj, scale: { from: 1.35, to: 1 }, duration: 300, ease: 'Back.easeOut' });
     }
 
+    // Can: suda geçen süreye göre azalır; ölünce sıfır
+    updateHealth(time, player) {
+        if (!player) return;
+        const drownMs = player.stats?.drownMs || 3200;
+        let hp = player.dead ? 0 : 1 - Phaser.Math.Clamp((player.waterTime || 0) / drownMs, 0, 1);
+        this.hpFill.scaleX = hp;
+        this.hpShine.scaleX = hp;
+        const color = hp > 0.5 ? 0x5ad45a : hp > 0.25 ? 0xf2c14e : 0xff4a4a;
+        this.hpFill.setFillStyle(color);
+        // Az kaldıysa kalp ve çubuk yanıp söner
+        const low = hp > 0 && hp <= 0.25;
+        const blink = low && Math.floor(time / 150) % 2 === 0;
+        this.hpFill.setAlpha(blink ? 0.4 : 1);
+        this.heart.setScale(low ? 1 + 0.25 * Math.abs(Math.sin(time / 120)) : 1);
+    }
+
     // Kayan bildirim: en fazla 3 tane, birkaç saniye sonra kaybolur
     toast(text) {
         const label = this.add.text(-400, 0, text, {
@@ -179,6 +203,7 @@ export default class HUDScene extends Phaser.Scene {
         }
 
         const game = this.scene.get('Game');
+        this.updateHealth(time, game?.player);
         if (lw && typeof game?.maxX === 'number') {
             this.meMark.x = BAR_X + 1 + (BAR_W - 2) * Phaser.Math.Clamp(game.maxX / lw, 0, 1);
         }
