@@ -7,7 +7,7 @@ import { t, getLang } from '../i18n.js';
 import { planCoins } from '../coins.js';
 import { addCoins, getCoins, playerStats } from '../wallet.js';
 import {
-    TILE, CORPSE_FILES, CorpseManager, ensureCorpseTextures,
+    TILE, CorpseManager, ensureCorpseTextures,
     net, subscribeDeaths, clearLocalDeaths, getLevel
 } from '../corpse.js';
 
@@ -83,9 +83,6 @@ export default class GameScene extends Phaser.Scene {
             console.info(`[Game] "${file.key}" yüklenemedi (${file.url}); yerine geçici görsel çiziliyor.`);
         });
 
-        for (const [key, url] of CORPSE_FILES) {
-            if (!this.textures.exists(key)) this.load.image(key, url);
-        }
         if (!this.textures.exists('tiles')) this.load.image('tiles', 'assets/sprites/tiles.png');
         if (!this.textures.exists('cave-bg')) this.load.image('cave-bg', 'assets/sprites/cave_bg.png');
         if (!this.textures.exists('decor')) {
