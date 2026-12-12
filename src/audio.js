@@ -73,6 +73,19 @@ export function startMusic() {
   });
 }
 
+// Ölünce müzik durur, yeniden başlayınca devam eder
+const DEATH_PAUSE_MS = 3000; // yeniden başlama olayı gelmezse müzik bu süre sonra kendiliğinden döner
+let resumeTimer = null;
+
+export function pauseMusic() {
+  if (music) music.pause();
+}
+
+export function resumeMusic() {
+  clearTimeout(resumeTimer);
+  if (music && musicStarted && !muted) music.play().catch(() => {});
+}
+
 export function setMuted(value) {
   muted = value;
   if (music) music.muted = value;
@@ -94,7 +107,17 @@ export function initAudio(game) {
 
   // Sözleşmedeki olaylar
   game.events.on("player-jump", () => playSfx("jump"));
-  game.events.on("player-died", () => playSfx("death"));
+  game.events.on("player-died", () => {
+    pauseMusic();
+    playSfx("death");
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(resumeMusic, DEATH_PAUSE_MS);
+  });
+
+  // Oyun yeniden başlayınca müzik geri gelir (hangi olay gönderiliyorsa o çalışır)
+  ["player-respawn", "player-restart", "game-restart", "level-start"].forEach(
+    (e) => game.events.on(e, resumeMusic)
+  );
 
   // Diğer sahneler için genel kanal: game.events.emit("play-sfx", "coin")
   game.events.on("play-sfx", (name) => playSfx(name));
