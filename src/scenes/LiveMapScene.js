@@ -92,19 +92,24 @@ export default class LiveMapScene extends Phaser.Scene {
 
     this.drawBar(0);
     this.updateProgressText(0);
-    this.updateStats({ totalDeaths: 0, online: 0 });
+    this.levelNo = 1;
+    this.updateStats({ totalDeaths: 0, levelDeaths: 0, online: 0, highestLevel: 0 });
 
     // Ağ bağlantısı
+    // ?harita&bolum=2 gibi: hangi bölümün haritası gösterilecek (varsayılan 1)
+    const params = new URLSearchParams(window.location.search);
+    this.levelNo = Math.max(1, parseInt(params.get("bolum"), 10) || 1);
+
     initNetwork();
-    this.unsubs.push(onDeath((d) => this.addDeath(d)));
+    this.unsubs.push(onDeath((d) => this.addDeath(d), this.levelNo));
     this.unsubs.push(
       onProgress((maxX) => {
         this.maxX = maxX;
         this.drawBar(maxX);
         this.updateProgressText(maxX);
-      })
+      }, this.levelNo)
     );
-    this.unsubs.push(onStats((s) => this.updateStats(s)));
+    this.unsubs.push(onStats((s) => this.updateStats(s), this.levelNo));
 
     // Sahne kapanınca dinleyicileri bırak
     this.events.once("shutdown", () => {
@@ -168,9 +173,10 @@ export default class LiveMapScene extends Phaser.Scene {
     this.progressText.setText(`İNSANLIK BU BÖLÜMÜN %${pct}'İNİ GEÇTİ`);
   }
 
-  updateStats({ totalDeaths, online }) {
+  updateStats({ totalDeaths, levelDeaths, online, highestLevel }) {
+    const deaths = levelDeaths ?? totalDeaths;
     this.statsText.setText(
-      `TOPLAM ÖLÜM: ${totalDeaths}     ÇEVRİMİÇİ: ${online}`
+      `BÖLÜM ${this.levelNo}   ÖLÜM: ${deaths}   ÇEVRİMİÇİ: ${online}   REKOR BÖLÜM: ${highestLevel || 0}`
     );
   }
 

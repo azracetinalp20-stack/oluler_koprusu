@@ -11,6 +11,7 @@ const SOUNDS = {
   death: "assets/sounds/death.wav",
   coin: "assets/sounds/coin.wav",
   countdown: "assets/sounds/countdown.wav",
+  levelcomplete: "assets/sounds/levelcomplete.wav",
 };
 const MUSIC_FILE = "assets/sounds/music.mp3";
 
@@ -28,7 +29,7 @@ function load(name) {
   return cache[name];
 }
 
-const VOLUMES = { jump: 1.0, death: 0.9, coin: 0.8, countdown: 0.8 };
+const VOLUMES = { jump: 1.0, death: 0.9, coin: 0.8, countdown: 0.8, levelcomplete: 1.0 };
 const MIN_GAP_MS = 80; // aynı ses bu süreden sık çalmasın
 const MAX_PLAYING = 3; // aynı sesten aynı anda en fazla bu kadar
 const lastPlayed = {};
@@ -75,6 +76,7 @@ export function startMusic() {
 
 // Ölünce müzik durur, yeniden başlayınca devam eder
 const DEATH_PAUSE_MS = 3000; // yeniden başlama olayı gelmezse müzik bu süre sonra kendiliğinden döner
+const LEVEL_DONE_PAUSE_MS = 1800; // zafer sesi bitince müzik döner
 let resumeTimer = null;
 
 export function pauseMusic() {
@@ -113,6 +115,15 @@ export function initAudio(game) {
     clearTimeout(resumeTimer);
     resumeTimer = setTimeout(resumeMusic, DEATH_PAUSE_MS);
   });
+
+  // Bölüm başarıyla bitince: müzik susar, zafer sesi çalar, sonra müzik döner
+  const levelDone = () => {
+    clearTimeout(resumeTimer);
+    pauseMusic();
+    playSfx("levelcomplete");
+    resumeTimer = setTimeout(resumeMusic, LEVEL_DONE_PAUSE_MS);
+  };
+  ["level-complete", "level-clear"].forEach((e) => game.events.on(e, levelDone));
 
   // Oyun yeniden başlayınca müzik geri gelir (hangi olay gönderiliyorsa o çalışır)
   ["player-respawn", "player-restart", "game-restart", "level-start"].forEach(
