@@ -6,5 +6,8 @@
     "nickTooShort": "EN AZ 2 KARAKTER",
     "notLost": "Ama kaybetmedin.",
     "bridge": "Cesedin artık {n} kişi için bir köprü.",
-    "tapContinue": "DEVAM ETMEK İÇİN DOKUN"
+    "tapContinue": "DEVAM ETMEK İÇİN DOKUN",
+    "hudProgress": "İNSANLIK: %{n}",
+    "hudDeaths": "ÖLÜM: {n}",
+    "hudOnline": "ÇEVRİMİÇİ: {n}"
 }
