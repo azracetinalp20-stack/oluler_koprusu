@@ -116,14 +116,51 @@ function guard(name) {
     };
 }
 
+// ---------------------------------------------------------------------------
+// Bölüm: bütün ağ çağrıları o anki bölümün verisiyle yapılır.
+// Bölüm değişince (setLevel) açık abonelikler kendiliğinden yeni bölüme taşınır.
+// ---------------------------------------------------------------------------
+
+let currentLevel = 1;
+const levelResubs = new Set();
+
+function levelAware(name) {
+    return cb => {
+        let off = guard(name)(cb, currentLevel);
+        const resub = () => {
+            if (typeof off === 'function') off();
+            off = guard(name)(cb, currentLevel);
+        };
+        levelResubs.add(resub);
+        return () => {
+            if (typeof off === 'function') off();
+            levelResubs.delete(resub);
+        };
+    };
+}
+
+/** Bölüme girmeden önce çağrılır (arayüz: levels/levelgen.js). */
+export function setLevel(n) {
+    const level = Math.max(1, Math.floor(Number(n) || 1));
+    if (level === currentLevel) return;
+    currentLevel = level;
+    knownDeaths.length = 0;          // önceki bölümün cesetleri unutulur
+    levelResubs.forEach(fn => fn());  // ceset, ilerleme ve sayaç abonelikleri yeni bölüme
+}
+
+export function getLevel() {
+    return currentLevel;
+}
+
 export const net = {
     offline: backend.offline === true,
     initNetwork: guard('initNetwork'),
-    saveDeath: guard('saveDeath'),
-    onDeath: guard('onDeath'),
-    reportProgress: guard('reportProgress'),
-    onProgress: guard('onProgress'),
-    onStats: guard('onStats')
+    saveDeath: death => guard('saveDeath')({ ...death, level: currentLevel }),
+    onDeath: levelAware('onDeath'),
+    reportProgress: x => guard('reportProgress')(x, currentLevel),
+    onProgress: levelAware('onProgress'),
+    onStats: levelAware('onStats'),
+    reportLevelComplete: level => guard('reportLevelComplete')(level ?? currentLevel)
 };
 
 // ---------------------------------------------------------------------------
