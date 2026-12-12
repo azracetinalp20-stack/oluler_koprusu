@@ -808,10 +808,13 @@ export default class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: txt, y: y - 28, alpha: 0, delay: 500, duration: 900, onComplete: () => txt.destroy() });
     }
 
-    /** Sol üstte, HUD çubuğunun altında: kasa ve kese. */
+    /**
+     * Üstte, HUD'daki ilerleme çubuğunun sağında: kasa ve kese.
+     * (Çubuğun altı HUD'un canlı bildirimlerine ayrıldı.) HUD gibi ölünce ve bölüm bitince gizlenir.
+     */
     buildCoinCounter() {
-        const x = 24;
-        const y = 62;
+        const x = 320;
+        const y = 39;
         const icon = this.textures.exists('coin-big')
             ? this.add.image(x + 10, y, 'coin-big').setScale(20 / 48)
             : this.add.circle(x + 10, y, 10, 0xe3101f).setStrokeStyle(2, 0xffffff);
@@ -822,6 +825,12 @@ export default class GameScene extends Phaser.Scene {
         icon.baseScale = icon.scale;
         [icon, this.coinText, this.pouchText].forEach(o => o.setScrollFactor(0).setDepth(1500));
         this.refreshCoinCounter(false);
+        this.events.on(Phaser.Scenes.Events.PAUSE, () => this.showCoinCounter(false));
+        this.events.on(Phaser.Scenes.Events.RESUME, () => this.showCoinCounter(true));
+    }
+
+    showCoinCounter(show) {
+        [this.coinIcon, this.coinText, this.pouchText].forEach(o => o?.setVisible(show));
     }
 
     refreshCoinCounter(pulse) {
@@ -952,6 +961,7 @@ export default class GameScene extends Phaser.Scene {
         player.die(type);
         this.controls.setEnabled(false);
         this.losePouch(player.x, player.y - 30);
+        this.showCoinCounter(false);
         this.sessionDeaths++;
         this.trackProgress(this.time.now, true);
 
@@ -986,6 +996,7 @@ export default class GameScene extends Phaser.Scene {
         this.finishText = null;
 
         const point = this.respawnPoint ?? this.spawnPoint;
+        this.showCoinCounter(true);
         this.player.unfreeze();
         this.player.respawn(point.x, point.y);
         this.controls.setEnabled(true);
@@ -1003,7 +1014,7 @@ export default class GameScene extends Phaser.Scene {
         const fresh = !death.t || death.t >= this.createdAt - 5000;
         const corpse = this.corpses.add(death, { isMine: false, fresh });
         if (fresh) {
-            this.game.events.emit('corpse-added', { x: corpse.x, y: corpse.y, type: death.type, isMine: false });
+            this.game.events.emit('corpse-added', { x: corpse.x, y: corpse.y, type: death.type, isMine: false, name: death.name, emoji: death.emoji });
         }
     }
 

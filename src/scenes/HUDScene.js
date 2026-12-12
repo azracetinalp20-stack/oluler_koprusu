@@ -45,8 +45,24 @@ export default class HUDScene extends Phaser.Scene {
         this.deathText = this.add.text(width - 24, 14, '', style('10px', '#ffb3a0')).setOrigin(1, 0);
         this.onlineText = this.add.text(width - 24, 32, '', style('10px', '#b8f5a0')).setOrigin(1, 0);
 
+        // Ayarlar (oyun duraklar): ⚙ ya da ESC
+        const gear = this.add.text(width - 24, 52, '⚙', {
+            fontSize: '20px', color: '#ffd9a8', backgroundColor: '#1c0d12', padding: { x: 6, y: 1 }
+        }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+        // ESC her ekranda ayarları açar (menü, bölüm seçimi, karakter, oyun)
+        const openSettings = () => {
+            if (!this.scene.get('Settings') || this.scene.isActive('Settings')) return;
+            if (this.scene.isActive('GameOver') || this.scene.isActive('LevelClear')) return;
+            const from = ['Game', 'Menu', 'LevelSelect', 'Character'].find(k => this.scene.isActive(k));
+            if (!from) return;
+            this.scene.pause(from);
+            this.scene.launch('Settings', { from });
+        };
+        gear.on('pointerdown', openSettings);
+        this.input.keyboard?.on('keydown-ESC', openSettings);
+
         this.root.add([this.progressText, barBg, this.barFill, this.barShine,
-        this.meMark, this.levelText, this.deathText, this.onlineText]);
+        this.meMark, this.levelText, this.deathText, this.onlineText, gear]);
 
         // Canlı veriler
         net.onProgress(x => {
@@ -64,6 +80,13 @@ export default class HUDScene extends Phaser.Scene {
             this.registry.set('totalDeaths', totalDeaths);
             this.refreshTexts();
             if (grew) this.pulse(this.deathText);
+        });
+
+        // Canlı ölüm bildirimleri: başka biri ölünce sol üstte kısa bir yazı
+        this.toasts = [];
+        this.game.events.on('corpse-added', d => {
+            if (d?.isMine || !this.root.visible) return;
+            this.toast(`${d.emoji ?? '💀'} ${d.name ?? '???'} ${t(`died_${d.type}`)}`);
         });
 
         // Bölüm bitince: oyunu durdur, bitiş ekranını aç
@@ -105,11 +128,49 @@ export default class HUDScene extends Phaser.Scene {
         this.tweens.add({ targets: obj, scale: { from: 1.35, to: 1 }, duration: 300, ease: 'Back.easeOut' });
     }
 
+    // Kayan bildirim: en fazla 3 tane, birkaç saniye sonra kaybolur
+    toast(text) {
+        const label = this.add.text(-400, 0, text, {
+            fontFamily: FONT, fontSize: '9px', color: '#ffd9a8',
+            stroke: '#1c0d12', strokeThickness: 4
+        });
+        this.toasts.unshift(label);
+        while (this.toasts.length > 3) this.toasts.pop().destroy();
+        this.toasts.forEach((l, i) => l.setY(60 + i * 16));
+        this.tweens.add({ targets: label, x: BAR_X, duration: 250, ease: 'Cubic.easeOut' });
+        this.tweens.add({
+            targets: label, alpha: 0, delay: 3500, duration: 500,
+            onComplete: () => {
+                this.toasts = this.toasts.filter(l => l !== label);
+                label.destroy();
+            }
+        });
+    }
+
+    // İlk bölümde oyunun fikrini anlatan kısa ipucu (oturumda bir kez)
+    showHint() {
+        const { width } = this.scale;
+        const box = this.add.container(width / 2, 130).setAlpha(0);
+        const bg = this.add.rectangle(0, 0, 640, 70, 0x1c0d12, 0.85).setStrokeStyle(2, 0xff8a3d);
+        const style = color => ({ fontFamily: FONT, fontSize: '11px', color, align: 'center' });
+        const l1 = this.add.text(0, -14, t('hint1'), style('#fff1d6')).setOrigin(0.5);
+        const l2 = this.add.text(0, 14, t('hint2'), style('#ffd27a')).setOrigin(0.5);
+        box.add([bg, l1, l2]);
+        this.tweens.add({ targets: box, alpha: 1, duration: 400 });
+        this.tweens.add({ targets: box, alpha: 0, delay: 6500, duration: 600, onComplete: () => box.destroy() });
+    }
+
     update(time) {
         // Oyun duraklatılınca (bölüm bitti) isActive false olur, HUD da gizlenir
         const show = this.scene.isActive('Game') && !this.scene.isActive('GameOver');
         this.root.setVisible(!!show);
+        this.toasts?.forEach(l => l.setVisible(!!show));
         if (!show) return;
+
+        if (!this.hintShown && (this.registry.get('level') ?? 1) === 1) {
+            this.hintShown = true;
+            this.showHint();
+        }
 
         const lw = this.registry.get('levelWidth');
         if (lw && !this.barReady) {

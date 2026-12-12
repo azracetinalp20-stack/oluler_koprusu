@@ -164,7 +164,7 @@ export const OUTFITS = [
     { id: 'yok', tr: 'YOK', en: 'NONE' },
     {
         id: 'esofman', tr: 'EŞOFMAN', en: 'TRACKSUIT',
-        colors: { a: '#5a1fc2', b: '#7b2fff', c: '#4a18a8', d: '#ffffff', e: '#ff2bd6', f: '#00f0ff', g: '#1b1b3a', i: '#12122a', j: '#c9c9d6' },
+        colors: { a: '#2c3e66', b: '#34497a', c: '#1e2a47', d: '#f2f2f2', e: '#d9443a', f: '#ececec', g: '#253553', i: '#18223a', j: '#e2e2e2' },
         layer: rowsFrom(29, [
             '..................aaaaaaaaaaaa..................',
             '.................bacbbdbbdbacba.................',
@@ -187,7 +187,7 @@ export const OUTFITS = [
     },
     {
         id: 'tulum', tr: 'TULUM', en: 'OVERALLS',
-        colors: { a: '#e0a800', b: '#2f6fe0', c: '#214fb0', d: '#ffd23f', e: '#b8860b', f: '#ffe680', g: '#8fb8ff', i: '#c41f1f', j: '#ffffff' },
+        colors: { a: '#c9962e', b: '#3d5f98', c: '#2a4473', d: '#e0b54a', e: '#9a7322', f: '#e8d08a', g: '#5f7fb6', i: '#6a4024', j: '#3a2416' },
         layer: rowsFrom(29, [
             '..................aabcddddbcaa..................',
             '.................daebcddddbceda.................',
@@ -210,7 +210,7 @@ export const OUTFITS = [
     },
     {
         id: 'elbise', tr: 'ELBİSE', en: 'DRESS', skirt: 43,
-        colors: { a: '#ffffff', b: '#ff2e63', c: '#c4143f', d: '#ffb3c6', e: '#ffd23f', f: '#d9d9e8', g: '#2a1b3d' },
+        colors: { a: '#f4eeee', b: '#cf3050', c: '#9e1d38', d: '#efa3b3', e: '#d9b04a', f: '#e6e2ec', g: '#2a1b2d' },
         layer: rowsFrom(29, [
             '..................aaaaaaaaaaaa..................',
             '.................bccbbaaaabccbc.................',
@@ -329,6 +329,39 @@ export const OUTFITS = [
         ])
     }
 ];
+
+/** 0xAARRGGBB rengini f katı kadar aydınlatır (f > 1) ya da koyulaştırır (f < 1). */
+function tone(c, f) {
+    const ch = sh => Math.max(0, Math.min(255, Math.round(((c >>> sh) & 255) * f)));
+    return ((c & 0xff000000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)) >>> 0;
+}
+
+/**
+ * Kıyafetin harf ızgarasını gölgelendirilmiş renk ızgarasına çevirir.
+ * Işık sol üstten: üst/sol kenar parlar, alt/sağ kenar gölgede kalır,
+ * ortası yanlarına göre hafif aydınlık; üstüne çok hafif bir kumaş dokusu.
+ * Kontur ('o') olduğu gibi kalır. Yeni eklenen kıyafetler de kendiliğinden gölgelenir.
+ */
+function shadeLayer(layer, palette) {
+    const filled = (x, y) => x >= 0 && y >= 0 && x < N && y < N
+        && layer[y][x] !== '.' && palette[layer[y][x]] !== undefined;
+    const out = Array.from({ length: N }, () => new Array(N).fill(0));
+    for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+            if (!filled(x, y)) continue;
+            const ch = layer[y][x];
+            let c = palette[ch];
+            if (ch !== 'o') {
+                if (!filled(x, y - 1) || !filled(x - 1, y)) c = tone(c, 1.16);        // ışık alan kenar
+                else if (!filled(x, y + 1) || !filled(x + 1, y)) c = tone(c, 0.76);   // gölgede kalan kenar
+                else c = tone(c, 1.05 - Math.min(1, Math.abs(x - CX) / 12) * 0.14);   // hacim: orta açık, yanlar koyu
+                if (((x + y) & 1) === 0) c = tone(c, 0.97);                           // kumaş dokusu
+            }
+            out[y][x] = c;
+        }
+    }
+    return out;
+}
 
 /** Kıyafet katmanı: verilen satırdan başlayan satırlar, gerisi boş. */
 function rowsFrom(first, lines) {
@@ -508,6 +541,7 @@ function makeRig(look) {
         o: colors.o,
         ...Object.fromEntries(Object.entries(outfit.colors).map(([k, v]) => [k, rgb(v)]))
     };
+    const outfitShaded = outfitColors && shadeLayer(outfit.layer, outfitColors);
     // Etek/cübbe bacaklarla ikiye bölünmesin: gövdeyle birlikte oynar.
     const outfitPart = (x, y) => (outfit?.skirt && y > 40 && y <= outfit.skirt ? 'torso' : partOf(x, y));
     const cache = new Map();
@@ -527,10 +561,20 @@ function makeRig(look) {
                 }
             }
         };
+        // Kıyafeti gölgelenmiş renklerle çizer (renk ızgarası: shadeLayer)
+        const putShaded = rows => {
+            for (let y = 0; y < N; y++) {
+                if (!rows(y)) continue;
+                for (let x = 0; x < N; x++) {
+                    const c = outfitShaded[y][x];
+                    if (c) parts[outfitPart(x, y)][idx(x, y)] = c;
+                }
+            }
+        };
         put(baseLetters(eyes, lookDir), colors);
-        if (outfitColors) put(outfit.layer, outfitColors, outfitPart, y => y > HEAD_LAST_ROW);   // giysi
+        if (outfitShaded) putShaded(y => y > HEAD_LAST_ROW);   // giysi
         if (!outfit?.hideHair) put(hairGrid, colors, () => 'head');      // saç her zaman kafayla oynar
-        if (outfitColors) put(outfit.layer, outfitColors, outfitPart, y => y <= HEAD_LAST_ROW);  // şapka, bandana
+        if (outfitShaded) putShaded(y => y <= HEAD_LAST_ROW);  // şapka, bandana
         cache.set(key, parts);
         return parts;
     };

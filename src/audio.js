@@ -19,6 +19,8 @@ const cache = {};
 let music = null;
 let musicStarted = false;
 let muted = false;
+let musicVolume = 1; // 0..1, ayarlar ekranından (settings.js)
+let sfxVolume = 1;
 
 function load(name) {
   if (!cache[name]) {
@@ -37,7 +39,7 @@ const playing = {};
 
 /** Efekt çal. name: "jump" | "death" | "coin" | "countdown" */
 export function playSfx(name) {
-  if (muted || !SOUNDS[name]) return;
+  if (muted || sfxVolume <= 0 || !SOUNDS[name]) return;
   const now = performance.now();
   if (now - (lastPlayed[name] || 0) < MIN_GAP_MS) return;
   playing[name] = playing[name] || [];
@@ -50,7 +52,7 @@ export function playSfx(name) {
   try {
     // Üst üste çalabilmesi için kopya kullan
     const node = load(name).cloneNode();
-    node.volume = VOLUMES[name] ?? 0.8;
+    node.volume = (VOLUMES[name] ?? 0.8) * sfxVolume;
     const done = () => {
       playing[name] = playing[name].filter((n) => n !== node);
     };
@@ -68,7 +70,7 @@ export function startMusic() {
   musicStarted = true;
   music = new Audio(BASE + MUSIC_FILE);
   music.loop = true;
-  music.volume = 0.35;
+  music.volume = 0.35 * musicVolume;
   music.play().catch(() => {
     musicStarted = false; // izin yok ya da dosya yok; sonra tekrar denenebilir
   });
@@ -86,6 +88,17 @@ export function pauseMusic() {
 export function resumeMusic() {
   clearTimeout(resumeTimer);
   if (music && musicStarted && !muted) music.play().catch(() => {});
+}
+
+/** Müzik sesi: 0 (kapalı) .. 1 (tam). */
+export function setMusicVolume(v) {
+  musicVolume = Math.max(0, Math.min(1, Number(v) || 0));
+  if (music) music.volume = 0.35 * musicVolume;
+}
+
+/** Efekt sesi: 0 (kapalı) .. 1 (tam). */
+export function setSfxVolume(v) {
+  sfxVolume = Math.max(0, Math.min(1, Number(v) || 0));
 }
 
 export function setMuted(value) {
