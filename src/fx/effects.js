@@ -67,6 +67,48 @@ function ensureBubbleTexture(scene) {
     tex.setFilter(LINEAR);
 }
 
+// Dikende ölüm: piksel tarzı kan sıçraması, yere düşen damlalar ve birkaç saniyelik lekeler
+function spikeBlood(scene, x, y) {
+    ensureDotTexture(scene);
+
+    // Kısa kırmızı parlama
+    const flash = scene.add.image(x, y, 'soft-dot')
+        .setTint(0xff2a2a).setBlendMode('ADD').setScale(3).setAlpha(0.7).setDepth(60);
+    scene.tweens.add({ targets: flash, alpha: 0, scale: 5, duration: 300, onComplete: () => flash.destroy() });
+
+    // Yukarı fışkırıp yerçekimiyle düşen damlalar
+    const spray = scene.add.particles(x, y - 4, 'soft-dot', {
+        emitting: false,
+        speed: { min: 90, max: 260 }, angle: { min: 200, max: 340 },
+        scale: { start: 0.14, end: 0.06 }, alpha: { start: 1, end: 0.6 },
+        tint: [0xb3121f, 0x8a0d18, 0xd41f2c, 0x5e0810],
+        gravityY: 900, lifespan: { min: 500, max: 900 }
+    }).setDepth(57);
+    spray.explode(36);
+
+    // Hafif bir toz bulutu (dikenlerin arasından)
+    ensureSmokeTexture(scene);
+    const dust = scene.add.particles(x, y, 'smoke', {
+        frame: SMOKE_FRAMES, emitting: false,
+        speed: { min: 10, max: 50 }, angle: { min: 200, max: 340 },
+        scale: { start: 0.3, end: 0.9 }, alpha: { start: 0.35, end: 0 },
+        tint: [0x5f5a55, 0x77716a], lifespan: { min: 700, max: 1100 }
+    }).setDepth(54);
+    dust.explode(6);
+
+    // Yerde kalan küçük kan lekeleri: birkaç saniye sonra solar
+    const g = scene.add.graphics().setDepth(4);
+    for (let i = 0; i < 6; i++) {
+        const sx = x + Phaser.Math.Between(-22, 22);
+        const w = Phaser.Math.Between(3, 7);
+        g.fillStyle(i % 2 ? 0x8a0d18 : 0xb3121f, 0.9);
+        g.fillRect(Math.round(sx), Math.round(y + 10 + Phaser.Math.Between(0, 4)), w, 2);
+    }
+    scene.tweens.add({ targets: g, alpha: 0, delay: 2500, duration: 1500, onComplete: () => g.destroy() });
+
+    scene.time.delayedCall(2000, () => [spray, dust].forEach(e => e.destroy()));
+}
+
 // Suda ölüm: duman yerine yükselen baloncuklar ve sıçrayan su damlaları
 function drownBubbles(scene, x, y) {
     ensureBubbleTexture(scene);
@@ -106,6 +148,7 @@ function drownBubbles(scene, x, y) {
 // ---------- ÖLÜM EFEKTİ ----------
 export function deathSmoke(scene, x, y, type = 'spike') {
     if (type === 'water') return drownBubbles(scene, x, y);   // suda: duman yerine baloncuk
+    if (type === 'spike') return spikeBlood(scene, x, y);     // dikende: kan sıçraması
     ensureSmokeTexture(scene);
     ensureDotTexture(scene);
     const emitters = [];
