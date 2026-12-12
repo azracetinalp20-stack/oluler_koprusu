@@ -99,7 +99,10 @@ export function deathSmoke(scene, x, y, type = 'spike') {
 
 // Oyun sahnesine bir kere bağlanır: her ölümde duman otomatik çıkar
 export function installDeathEffects(scene) {
-    const onDeath = ({ x, y, type }) => deathSmoke(scene, x, y, type);
+    const onDeath = ({ x, y, type }) => {
+        deathSmoke(scene, x, y, type);
+        try { navigator.vibrate?.(type === 'lava' ? [80, 40, 120] : 150); } catch (e) { }   // telefonda titreşim
+    };
     scene.game.events.on('player-died', onDeath);
     scene.events.once('shutdown', () => scene.game.events.off('player-died', onDeath));
 }

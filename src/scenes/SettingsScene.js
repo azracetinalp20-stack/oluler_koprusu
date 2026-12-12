@@ -4,7 +4,7 @@ import { getSettings, setSetting } from '../settings.js';
 import { playSfx } from '../audio.js';
 
 const FONT = '"Press Start 2P", monospace';
-const PANEL_W = 600, PANEL_H = 440;
+const PANEL_W = 600, PANEL_H = 500;
 
 // Ayarlar: menüden ya da oyun sırasında açılır. Altındaki sahne duraklatılır, kapanınca devam eder.
 export default class SettingsScene extends Phaser.Scene {
@@ -55,8 +55,11 @@ export default class SettingsScene extends Phaser.Scene {
       this.time.delayedCall(200, () => this.refresh());
     }); y += step;
 
+    // Karakteri düzenle: karakter tasarlama ekranına gider
+    this.button(cx, y + 6, t('editCharacter'), '#ffd27a', () => this.editCharacter());
+
     // İlerlemeyi sıfırla: yanlışlıkla basılmasın diye iki kez basılır
-    this.resetBtn = this.button(cx, y + 6, t('resetProgress'), '#ffb3a0', () => this.onReset());
+    this.resetBtn = this.button(cx, y + 54, t('resetProgress'), '#ffb3a0', () => this.onReset());
 
     // Geri
     this.button(cx, top + PANEL_H - 34, t('back'), '#fff1d6', () => this.close());
@@ -144,6 +147,13 @@ export default class SettingsScene extends Phaser.Scene {
     try { localStorage.removeItem('olk-cleared'); } catch (e) { }
     this.resetBtn.setText(t('resetDone')).setColor('#b8f5a0');
     this.cameras.main.flash(200, 255, 255, 255);
+  }
+
+  editCharacter() {
+    if (!this.scene.get('Character')) return;
+    this.scene.stop(this.from);
+    if (this.from === 'Game') this.scene.stop('Game');
+    this.scene.start('Character');   // bu sahneyi kapatıp karakter ekranını açar
   }
 
   close() {

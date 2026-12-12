@@ -28,5 +28,14 @@
     "resetProgress": "İLERLEMEYİ SIFIRLA",
     "resetConfirm": "EMİN MİSİN? TEKRAR BAS",
     "resetDone": "SIFIRLANDI",
-    "back": "GERİ"
+    "back": "GERİ",
+    "hint1": "UZUN UÇURUMLARI TEK BAŞINA GEÇEMEZSİN.",
+    "hint2": "ÖL. CESEDİN BAŞKALARINA KÖPRÜ OLUR.",
+    "died_lava": "LAVDA YANDI",
+    "died_spike": "DİKENLERE DÜŞTÜ",
+    "died_water": "SUDA BOĞULDU",
+    "died_fall": "UÇURUMA DÜŞTÜ",
+    "cardDeaths": "{n} ÖLÜM",
+    "lastWord": "SON SÖZÜN",
+    "editCharacter": "KARAKTERİ DÜZENLE"
 }
