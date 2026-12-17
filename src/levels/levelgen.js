@@ -52,6 +52,9 @@ export function generateLevel(n) {
 
   // Zorluk: 2. bölümde 0, 11. bölümde 1 (tavan). Sonrası hep zor ama hep farklı.
   const d = Phaser.Math.Clamp((n - 2) / 9, 0, 1);
+  // 11. bölümden sonra da zorlaşmaya devam eder (35. bölümde tavan): daha kısa güvenli zemin,
+  // daha uzun tehlike, daha sık özel parça, daha çok çöken taş
+  const e = Phaser.Math.Clamp((n - 11) / 24, 0, 1);
   const W = Math.min(320, 150 + n * 10);
 
   const data = new Array(W * H).fill(0);
@@ -88,6 +91,10 @@ export function generateLevel(n) {
   let lastHigh = -100;   // üstüne çıkılabilen en son yüksek yer (platform, duvar, yükselti)
   const cpGap = Math.round(lerp(40, 65, d));   // kayıt noktaları arası (kare): zorlaştıkça seyrekleşir
   let lastCp = 4;
+  let flatUntil = -1;   // alçak tavandan sonra bu sütuna kadar düz zemin (altından çıkıp zıplayabilmek için)
+
+  // Sütun düz ve üstü boş mu (zemin satırı TOP, 8-12 arası boş)
+  const flatCol = c => c >= 0 && c < W && get(c, GROUND) === G.TOP && [8, 9, 10, 11, 12].every(y => get(c, y) === 0);
 
   // Zemini bir sütunda yükseltir (rise: kaç kare yukarı, en fazla 3 = zıplanabilir)
   const raise = (x, rise) => {
@@ -102,15 +109,19 @@ export function generateLevel(n) {
 
   // 1) Tehlike şeridi: diken / lav / su / uçurum; tavan ya da yardımcı platformlarla
   const hazardStrip = (x, first) => {
-    const len = first ? irand(2, 3) : irand(lerp(2, 5, d), lerp(9, 20, d));
+    const len = first ? irand(2, 3) : irand(lerp(2, 5, d), lerp(9, 20, d) + e * 6);
     placeHazard(x, len, pickHazard());
-    const lowCeiling = n >= 3 && len >= 4 && chance(lerp(0.15, 0.6, d));
+    const lowCeiling = n >= 3 && len >= 4 && chance(lerp(0.15, 0.6, d) + e * 0.15);
     // Yüksek bir yerin (platform, duvar, yükselti) 8 kare yakınına alçak tavan gelmez:
     // oradan tavanın üstüne atlanıp tehlike aşılırdı.
-    if (lowCeiling && x - 2 - lastHigh > 8) {
+    // Tavanın önünde 2 sütun daha düz olmalı: yükseltiden tavanın altına girilemezdi (62. bölüm hatası)
+    if (lowCeiling && x - 2 - lastHigh > 8 && flatCol(x - 3) && flatCol(x - 4)) {
       bricks(x - 2, x + len + 1, 8, 10);       // alçak tavan: ancak cesetlerin üstünden geçilir
       // Üstünde diken: çift zıplamayla tavanın üstüne çıkan ölür (cesedi oraya köprü olur)
       for (let c = x - 2; c <= x + len + 1; c++) set(c, 7, G.SPIKE);
+      // Tavandan sonra 4 sütun düz zemin: hemen arkasında basamak olursa altından çıkıp
+      // zıplanamıyordu (13. bölüm hatası: tavan biter bitmez 1 karelik basamak)
+      flatUntil = x + len + 6;
     } else if (len >= 6 && chance(lerp(0.85, 0.1, d))) {
       for (let px = x + 1; px < x + len - 2; px += irand(5, 7)) { bricks(px, px + 2, 10, 10); lastHigh = px + 2; }
     }
@@ -177,9 +188,23 @@ export function generateLevel(n) {
     return i;
   };
 
+  // 6) Çöken köprü: derin bir uçurumun üstünde 2 karelik taşlar; zorlaştıkça hepsi çöker
+  const crumbleBridge = x => {
+    const len = irand(8, Math.round(10 + e * 6));
+    placeHazard(x, len, 'pit');
+    const crumbleAll = chance(0.3 + e * 0.6);
+    for (let px = x + 1; px + 1 < x + len - 1; px += 5) {
+      set(px, 10, crumbleAll ? G.CRUMBLE : G.BRICK);
+      set(px + 1, 10, crumbleAll ? G.CRUMBLE : G.BRICK);
+      lastHigh = px + 1;
+    }
+    return len;
+  };
+
   // Bölüm ilerledikçe desenler çeşitlenir (ağırlıklı seçim)
   const patterns = [[hazardStrip, 5], [plateau, 2], [stairs, n >= 2 ? 2 : 0],
-                    [islands, n >= 3 ? 2 : 0], [pillars, n >= 4 ? 2 : 0]];
+                    [islands, n >= 3 ? 2 : 0], [pillars, n >= 4 ? 2 : 0],
+                    [crumbleBridge, n >= 6 ? (e > 0.5 ? 3 : 2) : 0]];
   const totalWeight = patterns.reduce((sum, [, w]) => sum + w, 0);
   const pickPattern = () => {
     let r = rng() * totalWeight;
@@ -193,11 +218,12 @@ export function generateLevel(n) {
 
   while (x < end) {
     // Güvenli zemin: zorlaştıkça kısalır
-    x += Math.max(2, irand(lerp(6, 2, d), lerp(10, 4, d)));
+    x += Math.max(2, irand(lerp(6, 2, d), lerp(10, 4, d) - e));
+    x = Math.max(x, flatUntil);
     if (x >= end) break;
 
     // Kayıt noktası zamanı geldiyse onun için güvenli yer ayır; yoksa ara sıra özel bir parça
-    const sp = x - lastCp >= cpGap ? { type: 'checkpoint', len: 3 } : pickSpecial(n, d, extra);
+    const sp = x - lastCp >= cpGap ? { type: 'checkpoint', len: 3 } : pickSpecial(n, d, extra, e);
     if (sp && x + sp.len + 2 < end) {
       if (sp.type === 'checkpoint') lastCp = x + 1;
       specials.push({ type: sp.type, x, len: sp.len });
@@ -225,7 +251,10 @@ export function generateLevel(n) {
   // Ara sıra süs olarak yüzen tuğlalar (düz zeminin üstünde, özel parçaların dışında)
   for (let i = 0; i < W / 40; i++) {
     const px = irand(14, W - 24);
-    if (get(px, GROUND) === G.TOP && get(px, GROUND - 1) === 0 && get(px, 10) === 0 && chance(0.5) && !props.isReserved(px, px + 2)) {
+    // Yalnızca geniş düz zeminin üstüne: yükseltinin yanına gelirse yolu tıkıyordu (34. bölüm hatası)
+    let roomy = true;
+    for (let c = px - 2; c <= px + 4; c++) if (!flatCol(c)) roomy = false;
+    if (roomy && chance(0.5) && !props.isReserved(px, px + 2)) {
       bricks(px, px + 2, 9, 9);
     }
   }
@@ -270,14 +299,20 @@ const DECOR_SETS = {
   ice: ['crystal-frost', 'crystals-blue', 'crystal-blue', 'crystal-nest', 'boulder'],
   inferno: ['rocks-glow', 'rocks-big', 'crystal-orange', 'gem-orange', 'pillar-orange'],
   swamp: ['boulder', 'crystal-nest', 'crystals-blue', 'crystal-frost'],
-  bloodmoon: ['crystal-pink', 'rocks-glow', 'pillar-orange', 'boulder', 'gem-orange']
+  bloodmoon: ['crystal-pink', 'rocks-glow', 'pillar-orange', 'boulder', 'gem-orange'],
+  desert: ['boulder', 'rocks-big', 'gem-orange', 'pillar-orange'],
+  amethyst: ['crystal-pink', 'crystal-nest', 'crystals-blue', 'crystal-frost'],
+  ash: ['rocks-big', 'boulder', 'rocks-glow'],
+  aurora: ['crystal-frost', 'crystal-blue', 'crystals-blue', 'crystal-nest'],
+  gold: ['gem-orange', 'pillar-orange', 'crystal-orange', 'boulder'],
+  sakura: ['crystal-pink', 'boulder', 'crystal-nest', 'gem-orange']
 };
 
 /** Döngünün her adımında: özel parça gelsin mi? (zorlaştıkça sıklaşır) */
-function pickSpecial(n, d, rng) {
+function pickSpecial(n, d, rng, e = 0) {
   const r = rng();
-  const wall = lerp(0.1, 0.16, d);
-  const stal = n >= 3 ? lerp(0.1, 0.28, d) : 0;
+  const wall = lerp(0.1, 0.16, d) + e * 0.06;
+  const stal = n >= 3 ? lerp(0.1, 0.28, d) + e * 0.1 : 0;
   if (r < wall) return { type: 'wall', len: 10 };
   if (r < wall + stal) return { type: 'stalactites', len: 4 + Math.floor(rng() * 3) };
   return null;
@@ -321,7 +356,7 @@ function addProps(n, d, data, W, end, goalCol, specials, rng) {
   }
 
   // 2) Tehlikenin üstündeki yardımcı platformlar: zorlaştıkça çöken taşa döner
-  const crumbleChance = lerp(0.35, 0.8, d);
+  const crumbleChance = Math.min(0.95, lerp(0.35, 0.8, d) + Math.max(0, (n - 11) / 24) * 0.15);
   for (let x = 0; x < W; x++) {
     const isPlatform = c => c < W && at(c, 10) === G.BRICK && at(c, 9) === 0 && at(c, 8) === 0;
     if (!isPlatform(x)) continue;
@@ -342,7 +377,8 @@ function addProps(n, d, data, W, end, goalCol, specials, rng) {
     x = b;
   }
 
-  const decorSet = DECOR_SETS[getTheme(n).id] ?? Object.keys(DECOR_WIDTH);
+  const theme = getTheme(n);
+  const decorSet = DECOR_SETS[theme.base ?? theme.id] ?? Object.keys(DECOR_WIDTH);
   for (const [a, b] of runs) {
     // Süsler: her 6-9 karede bir, yer varsa
     for (let x = a; x <= b;) {

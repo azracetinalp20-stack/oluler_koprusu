@@ -47,7 +47,7 @@
     "tutStart": "BAŞLA!",
     "tutButton": "NASIL\nOYNANIR",
     "tut_move_title": "HAREKET",
-    "tut_move_text": "← → veya A D ile yürü, ↑ / W / SPACE ile zıpla.\nTelefonda ekrandaki tuşları kullan.",
+    "tut_move_text": "Yön tuşları veya A D ile yürü, W / SPACE ile zıpla.\nTelefonda ekrandaki tuşları kullan.",
     "tut_bridge_title": "ÖL, KÖPRÜ OL",
     "tut_bridge_text": "Öldüğün yerde bedenin taşa döner ve kalıcı bir platform olur.\nSenin ölümün, senden sonrakinin yolu.",
     "tutBridgeMade": "+1 KÖPRÜ",

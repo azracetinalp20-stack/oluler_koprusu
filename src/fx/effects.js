@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PX, makeGameBackground, makeMenuBackground } from './backgrounds.js';
 import { getTheme } from '../levels/themes.js';
+import { getLang } from '../i18n.js';
 
 const LINEAR = Phaser.Textures.FilterMode.LINEAR;
 
@@ -317,6 +318,18 @@ export function addAtmosphere(scene, mode = 'game', level = 1) {
         };
         scene.events.on('update', onUpdate);
         scene.events.once('shutdown', () => scene.events.off('update', onUpdate));
+
+        // Bölüm başında kısa başlık: "BÖLÜM 13 · GÜN BATIMI II"
+        let lang = 'tr';
+        try { lang = getLang() === 'en' ? 'en' : 'tr'; } catch (e) { }
+        const banner = scene.add.text(width / 2, 120, `${lang === 'en' ? 'LEVEL' : 'BÖLÜM'} ${level} · ${theme.name[lang]}`, {
+            fontFamily: '"Press Start 2P", monospace', fontSize: '16px', color: '#fff1d6',
+            stroke: '#1c0d12', strokeThickness: 6, padding: { top: 2, bottom: 2 }
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(3000).setAlpha(0);
+        scene.tweens.add({ targets: banner, alpha: 1, y: 110, duration: 500, delay: 300, ease: 'Quad.easeOut' });
+        scene.time.delayedCall(2600, () => {
+            if (banner.active) scene.tweens.add({ targets: banner, alpha: 0, duration: 600, onComplete: () => banner.destroy() });
+        });
     }
 
     // Yükselen sıcak kor zerreleri (gün batımı havası)
