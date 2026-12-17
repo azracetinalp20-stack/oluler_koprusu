@@ -47,7 +47,7 @@
     "tutStart": "START!",
     "tutButton": "HOW TO\nPLAY",
     "tut_move_title": "MOVE",
-    "tut_move_text": "Walk with ← → or A D, jump with ↑ / W / SPACE.\nOn mobile, use the on-screen buttons.",
+    "tut_move_text": "Walk with the arrow keys or A D, jump with W / SPACE.\nOn mobile, use the on-screen buttons.",
     "tut_bridge_title": "DIE, BECOME A BRIDGE",
     "tut_bridge_text": "Where you die, your body turns to stone and becomes a permanent platform.\nYour death is the next player's path.",
     "tutBridgeMade": "+1 BRIDGE",

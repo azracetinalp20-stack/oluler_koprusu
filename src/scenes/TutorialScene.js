@@ -191,8 +191,8 @@ export default class TutorialScene extends Phaser.Scene {
             fontFamily: FONT, fontSize: '10px', color: '#fff1d6', backgroundColor: '#3a2a20',
             padding: { x: 8, y: 6 }
         }).setOrigin(0.5));
-        const left = cap(BX + 40, '←'), right = cap(BX + 82, '→');
-        const up = cap(BX + BW - 110, '↑'), space = cap(BX + BW - 50, 'SPACE');
+        const left = cap(BX + 40, '<'), right = cap(BX + 82, '>');
+        const up = cap(BX + BW - 110, '^'), space = cap(BX + BW - 50, 'SPACE');
         const lit = (c, on) => c.setBackgroundColor(on ? '#ff8a3d' : '#3a2a20');
 
         const s = this.man(BX + 80);
